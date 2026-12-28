@@ -1,0 +1,12 @@
+# setup.sh thêm file này vào COMPOSE_FILE khi máy chủ là LXC container (ví dụ CT của Proxmox).
+# Trong LXC, /proc của container Docker là số liệu của cả máy vật lý. Số của riêng máy chủ này nằm ở các file dưới đây.
+services:
+  web-collector:
+    # lxcfs trả RAM và uptime theo tiến trình 1 mà app thấy, nên app phải thấy tiến trình 1 của máy chủ.
+    # Đổi lại, app thấy danh sách tiến trình của máy chủ.
+    pid: host
+    init: false
+    volumes:
+      - /proc/meminfo:/host/meminfo:ro
+      - /proc/uptime:/host/uptime:ro
+      - /sys/fs/cgroup/cpu.stat:/host/cpu.stat:ro

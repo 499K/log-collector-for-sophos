@@ -1,0 +1,47 @@
+# Secret và dữ liệu lúc chạy: không bao giờ commit
+.env
+.env.*
+!.env.example
+/shared-config/
+/app-data/
+/local-logs/
+/tls/
+state.json
+*.pem
+*.key
+
+# Log
+*.log
+*.json.gz
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node (nếu dùng để build Tailwind)
+node_modules/
+
+# Hệ điều hành và editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Kết quả của diagnose.sh
+diagnose-*.tar.gz
+
+# Bản sao tay của dữ liệu
+/app-data.*/
+/app-data-*
+/backup-*.tgz
+runtime.dat*
+
+# Kết quả của security_patch.sh
+/security-reports/
+/security-snapshots/

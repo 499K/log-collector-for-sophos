@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sophos Log Collector</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+  <script defer src="/static/alpine.min.js"></script>
+</head>
+<body class="bg-bg text-ink" x-data="console_" x-cloak>
+
+<template x-if="ready && !me">
+  <main class="mx-auto max-w-sm px-4 pt-24">
+    <h1 class="text-2xl font-semibold">Sophos Log Collector</h1>
+    <form class="mt-6 space-y-4" @submit.prevent="login">
+      <p x-show="recovering" x-text="hasUsers ? 'Đặt lại mật khẩu của một Admin, hoặc tạo Admin mới.' : 'Chưa có tài khoản nào. Hãy tạo Admin đầu tiên.'"></p>
+      <label class="block">Tên đăng nhập
+        <input class="field mt-1" autocomplete="username" autocapitalize="none" x-model="credentials.username" required autofocus>
+      </label>
+      <label class="block"><span x-text="recovering ? 'Mật khẩu mới' : 'Mật khẩu'"></span>
+        <input class="field mt-1" type="password" :autocomplete="recovering ? 'new-password' : 'current-password'" x-model="credentials.password" required>
+        <span class="hint" x-show="recovering">Ít nhất 10 ký tự.</span>
+      </label>
+      <template x-if="recovering">
+        <label class="block">ADMIN_TOKEN
+          <input class="field mt-1" type="password" autocomplete="off" x-model="credentials.token" required>
+          <span class="hint">Nằm trong file .env trên máy chủ.</span>
+        </label>
+      </template>
+      <p class="text-bad" role="alert" x-show="loginError" x-text="loginError"></p>
+      <div class="flex flex-wrap items-center gap-4">
+        <button class="btn btn-main" x-text="recovering ? 'Lưu và đăng nhập' : 'Đăng nhập'"></button>
+        <button type="button" class="underline underline-offset-4 text-sm" x-show="hasUsers" @click="recovering = !recovering; loginError = ''" x-text="recovering ? 'Quay lại đăng nhập' : 'Quên mật khẩu'"></button>
+      </div>
+    </form>
+  </main>
+</template>
+
+<template x-if="ready && me">
+<div class="min-h-dvh flex flex-col px-4 lg:px-8 pb-4">
+  <svg class="hidden" aria-hidden="true">
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6z"/><path d="M4.5 11h15M12 3.5V21"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 10.6a4 4 0 0 1-.6 7.9z"/></symbol>
+    <symbol id="i-disk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 14h18M7 16.6h.01M10.5 16.6h.01"/></symbol>
+    <symbol id="i-bucket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="2.6"/><path d="M4 6l2.2 12.6c.3 1.2 2.7 2 5.8 2s5.5-.8 5.8-2L20 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5l10 7-10 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+    <symbol id="i-lines" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h11M4 18h14"/></symbol>
+    <symbol id="i-braces" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4c-3 0-3 1.5-3 4s0 3.5-2.5 4C6 12.5 6 13.5 6 16s0 4 3 4M15 4c3 0 3 1.5 3 4s0 3.5 2.5 4c-2.5.5-2.5 1.5-2.5 4s0 4-3 4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="puck" viewBox="0 0 84 62">
+      <path d="M4 24v14c0 3 2 4.5 5 6l27 13.5c4 2 8 2 12 0L75 44c3-1.5 5-3 5-6V24z" fill="#0a3138" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M36 4.5c4-2 8-2 12 0L75 18c6.5 3.200 6.5 8.8 0 12L48 43.5c-4 2-8 2-12 0L9 30c-6.5-3.200-6.5-8.8 0-12z" fill="#0f4650" stroke="currentColor" stroke-width="2.5"/>
+    </symbol>
+  </svg>
+  <datalist id="regions"><option value="ap-southeast-1"> <option value="ap-southeast-2"> <option value="ap-southeast-3"> <option value="ap-southeast-5"> <option value="ap-southeast-7"> <option value="ap-east-1"> <option value="ap-northeast-1"> <option value="ap-northeast-2"> <option value="ap-south-1"> <option value="eu-central-1"> <option value="eu-west-1"> <option value="eu-west-2"> <option value="us-east-1"> <option value="us-east-2"> <option value="us-west-2"></datalist>
+
+  <header class="print:hidden lg:sticky top-0 z-20 bg-bg flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+    <h1 class="text-base sm:text-lg font-semibold mr-auto">Sophos Log Collector</h1>
+    <nav class="flex flex-wrap gap-2 sm:gap-3" aria-label="Trang">
+      <template x-for="p in pages" :key="p.id">
+        <a class="btn text-sm" :href="'#/' + p.id" :aria-current="page === p.id ? 'page' : false" x-text="p.id === 'tai-khoan' ? me.username : p.label"></a>
+      </template>
+      <button class="btn text-sm" @click="logout">Đăng xuất</button>
+    </nav>
+  </header>
+
+  <p x-show="notice && !panel" class="mb-3 rounded px-3 py-2 border" role="status" :class="notice?.bad ? 'bg-bad-bg text-bad border-bad' : 'bg-surface border-accent'" x-text="notice?.text"></p>
+
+  <template x-if="status">
+  <main class="flex-1 flex flex-col" x-show="page === ''">
+    <ul class="mb-3 space-y-2" aria-label="Cảnh báo" x-show="status.alerts.length">
+      <template x-for="a in status.alerts" :key="a.text">
+        <li class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded px-3 py-2" :class="a.level === 'critical' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'">
+          <span class="flex-1 min-w-60"><strong x-text="a.level === 'critical' ? 'Nghiêm trọng: ' : 'Cảnh báo: '"></strong><span x-text="a.text"></span></span>
+          <button class="underline underline-offset-4" @click="open(a.target)">Xem</button>
+        </li>
+      </template>
+    </ul>
+
+    <div class="stage">
+      <svg class="cables" aria-hidden="true" fill="none" stroke-linecap="round">
+        <defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">
+          <stop offset="0" stop-color="#1fb6d8"/><stop offset=".5" stop-color="#22d3ee"/><stop offset=".75" stop-color="#4ee6b8"/>
+        </linearGradient></defs>
+        <g data-layer="cables"></g>
+      </svg>
+
+      <section class="nodes sources" aria-labelledby="t-src">
+        <h2 id="t-src">Nguồn log</h2>
+        <ul class="contents">
+        <template x-for="n in sources" :key="n.key">
+          <li class="row flex items-center gap-3">
+            <button class="node flex-1 min-w-0" data-row @click="open(n.key)">
+              <span class="port" :class="n.state" data-node><svg class="puck" viewBox="0 0 84 62" aria-hidden="true"><use href="#puck"/></svg><svg class="glyph" aria-hidden="true"><use :href="'#i-' + n.icon"/></svg></span>
+              <span class="min-w-0">
+                <span class="block font-semibold truncate" x-text="n.name || n.id"></span>
+                <span class="block text-sm" :class="n.alert ? 'text-warn' : { warn: 'text-warn', bad: 'text-bad' }[n.state] || 'text-muted'" x-text="n.text"></span>
+                <span class="block text-sm text-accent lg:hidden" x-show="n.rate" x-text="rate(n.rate)"></span>
+              </span>
+            </button>
+            <button class="switch" role="switch" x-show="isAdmin && !n.ghost && !n.fixed" :aria-checked="n.enabled ? 'true' : 'false'" :aria-label="'Bật ' + (n.name || n.id)" :disabled="busy" @click="toggle(n)"></button>
+          </li>
+        </template>
+        </ul>
+        <button class="node" x-show="isAdmin" @click="choose('add-source')">
+          <span class="port add"><svg class="glyph" aria-hidden="true"><use href="#i-plus"/></svg></span>
+          <span><span class="block font-semibold">Thêm nguồn</span><span class="block text-sm text-muted">Firewall hoặc Central</span></span>
+        </button>
+      </section>
+
+      <button class="hub" @click="open('vector')">
+        <svg data-hub viewBox="0 0 240 190" :class="status.vector_healthy ? 'text-accent' : 'text-bad'" aria-hidden="true">
+          <path d="M10 66v44c0 8 5 13 13 17l78 41c13 7 25 7 38 0l78-41c8-4 13-9 13-17V66z" fill="#072a30" stroke="currentColor" stroke-width="2"/>
+          <path d="M10 88c0 8 5 13 13 17l78 41c13 7 25 7 38 0l78-41c8-4 13-9 13-17" fill="none" stroke="currentColor" stroke-width="2" opacity=".45"/>
+          <path d="M101 11c13-7 25-7 38 0l78 41c17 9 17 19 0 28l-78 41c-13 7-25 7-38 0L23 80C6 71 6 61 23 52z" fill="#0d4852" stroke="currentColor" stroke-width="4"/>
+          <path d="M72 66h30l18-22 18 44 14-22h18" fill="none" stroke="#e8f1f2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="block text-xl font-semibold">Vector</span>
+        <span class="block text-sm" :class="status.vector_healthy ? 'text-muted' : 'text-bad font-semibold'" x-text="status.vector_healthy ? 'Đang nhận, xử lý và gửi log' : 'Không phản hồi'"></span>
+      </button>
+
+      <section class="nodes destinations" aria-labelledby="t-dst">
+        <h2 id="t-dst">Đích gửi tới</h2>
+        <ul class="contents">
+        <template x-for="n in targets" :key="n.key">
+          <li class="row flex items-center gap-3">
+            <button class="node flex-1 min-w-0" data-row @click="open(n.key)">
+              <span class="port" :class="n.state" data-node><svg class="glyph" aria-hidden="true"><use :href="'#i-' + n.icon"/></svg></span>
+              <span class="min-w-0">
+                <span class="block font-semibold truncate" x-text="n.name || n.id"></span>
+                <span class="block text-sm" :class="n.alert ? 'text-warn' : { warn: 'text-warn', bad: 'text-bad' }[n.state] || 'text-muted'" x-text="n.text"></span>
+                <span class="block text-sm text-accent lg:hidden" x-show="n.rate" x-text="rate(n.rate)"></span>
+              </span>
+            </button>
+            <button class="switch" role="switch" x-show="isAdmin && !n.ghost && !n.fixed" :aria-checked="n.enabled ? 'true' : 'false'" :aria-label="'Bật ' + (n.name || n.id)" :disabled="busy" @click="toggle(n)"></button>
+          </li>
+        </template>
+        </ul>
+        <button class="node" x-show="isAdmin" @click="choose('add-dest')">
+          <span class="port add"><svg class="glyph" aria-hidden="true"><use href="#i-plus"/></svg></span>
+          <span><span class="block font-semibold">Thêm đích</span><span class="block text-sm text-muted">SIEM, Syslog, HTTP hoặc S3 khác</span></span>
+        </button>
+      </section>
+      <svg class="cables" aria-hidden="true"><g data-layer="tags"></g></svg>
+    </div>
+    <p class="mt-4 text-sm tabular-nums" x-show="status.host"><button class="underline underline-offset-4" @click="open('vector')" x-text="hostText"></button></p>
+    <p class="hint mt-3">Bấm vào từng điểm trên sơ đồ để xem và cấu hình. Số log tính từ lần Vector khởi động gần nhất.</p>
+  </main>
+  </template>
+
+  <template x-if="report">
+  <main class="report page max-w-[110rem] space-y-10">
+    <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="mr-auto" x-text="reportTitle"></h2>
+        <div class="flex flex-wrap gap-2 print:hidden">
+          <template x-for="(label, key) in periods" :key="key">
+            <button class="btn text-sm" :aria-pressed="report.period === key ? 'true' : 'false'" :class="report.period === key && 'border-accent text-accent'" :disabled="busy" @click="loadReport(key)" x-text="label"></button>
+          </template>
+          <button class="btn text-sm" :disabled="busy" @click="loadReport(report.period, report.previous)">Kỳ trước</button>
+          <button class="btn text-sm" :disabled="busy || !report.next" @click="loadReport(report.period, report.next)">Kỳ sau</button>
+          <a class="btn text-sm" :href="`/api/report.csv?period=${report.period}&date=${report.start}`" download>Tải CSV</a>
+          <button class="btn text-sm" @click="window.print()">In</button>
+        </div>
+      </div>
+      <p class="hint mt-1" x-text="`Múi giờ ${report.timezone}. Chỉ tính việc thu và gửi log, không đọc nội dung log.`"></p>
+      <p class="text-warn mt-1" x-show="!report.finished">Kỳ này chưa kết thúc, số liệu còn tăng.</p>
+      <p class="text-warn mt-1" x-show="report.counted_from" x-text="`Số log chỉ có từ ${stamp(report.counted_from)}, trước đó app chưa ghi.`"></p>
+      <p class="text-warn mt-1" x-show="report.detailed_from && report.detailed_from !== report.counted_from" x-text="`Dung lượng gốc, tỉ lệ nén, số request S3 và sự cố chỉ có từ ${stamp(report.detailed_from)}.`"></p>
+    </div>
+
+    <section aria-labelledby="r-sum">
+      <h3 id="r-sum">Kết luận</h3>
+      <ul class="mt-3 space-y-1.5">
+        <template x-for="s in report.summary" :key="s.text">
+          <li :class="{ bad: 'text-bad', warn: 'text-warn' }[s.level]"><strong x-text="{ bad: 'Cần xem: ', warn: 'Lưu ý: ', ok: 'Tốt: ' }[s.level]"></strong><span x-text="s.text"></span></li>
+        </template>
+      </ul>
+    </section>
+
+    <section aria-labelledby="r-src">
+      <h3 id="r-src">Nguồn log</h3>
+      <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="scroll"><table class="w-full mt-2">
+        <thead><tr><th>Nguồn</th><th>Số log</th><th>Dung lượng gốc</th><th x-show="report.period !== 'day'">Trung bình mỗi ngày</th><th>Giờ cao điểm</th><th>So với kỳ trước</th><th>Vấn đề</th></tr></thead>
+        <tbody>
+          <template x-for="s in report.sources" :key="s.kind + s.id">
+            <tr>
+              <td><strong x-text="s.name"></strong><span class="hint block" x-text="sourceNote(s)"></span></td>
+              <td data-label="Số log" x-text="count(s.logs)"></td>
+              <td data-label="Dung lượng gốc" x-text="s.raw_bytes ? bytes(s.raw_bytes) : '–'"></td>
+              <td data-label="Trung bình mỗi ngày" x-show="report.period !== 'day'" x-text="`${count(s.logs_per_day)} log`"></td>
+              <td data-label="Giờ cao điểm" x-text="s.peak_hour ? `${stamp(s.peak_hour)}, ${count(s.peak_logs)} log` : '–'"></td>
+              <td data-label="So với kỳ trước" x-text="s.change_percent === null ? '–' : `${s.change_percent > 0 ? '+' : ''}${s.change_percent}%`"></td>
+              <td data-label="Vấn đề" :class="s.issues.length && 'text-bad'"><span x-show="!s.issues.length" x-text="report.tracked ? 'Không có vấn đề' : 'Chưa có số liệu'"></span>
+                <template x-for="i in s.issues" :key="i"><span class="block" x-text="i"></span></template></td>
+            </tr>
+          </template>
+          <tr x-show="report.blocked"><td><strong>Thiết bị chưa được phép</strong></td><td data-label="Số log" x-text="count(report.blocked)"></td><td colspan="5">Đã chặn, không lưu</td></tr>
+        </tbody>
+      </table></div>
+      <p class="hint mt-2" x-show="!report.sources.length">Chưa có nguồn nào.</p>
+      <p class="hint mt-2">So với kỳ trước là so số log trung bình mỗi ngày. Gói UDP mất trên đường mạng thì không đếm được.</p>
+    </section>
+
+    <section aria-labelledby="r-local">
+      <h3 id="r-local">Local Storage</h3>
+      <dl class="facts">
+        <template x-for="[label, value, bad] in localFacts" :key="label"><div><dt class="hint" x-text="label"></dt><dd :class="bad && 'text-bad'" x-text="value"></dd></div></template>
+      </dl>
+      <template x-if="report.local.now?.sources.length">
+        <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="scroll"><table class="mt-4">
+          <thead><tr><th>File đang giữ, tính tới lúc xem</th><th>Dung lượng</th><th>Ngày cũ nhất (UTC)</th><th>Cấu hình lưu</th></tr></thead>
+          <tbody><template x-for="s in report.local.now.sources" :key="s.stream + s.source">
+            <tr><td x-text="fileLabel(s)"></td><td data-label="Dung lượng" x-text="bytes(s.size)"></td><td data-label="Ngày cũ nhất (UTC)" x-text="day(s.oldest)"></td><td data-label="Cấu hình lưu" x-text="`${s.retention_days} ngày`"></td></tr>
+          </template></tbody>
+        </table></div>
+      </template>
+    </section>
+
+    <section aria-labelledby="r-s3">
+      <h3 id="r-s3">Amazon S3</h3>
+      <p class="hint mt-2" x-show="!report.s3.length">Chưa có đích S3.</p>
+      <template x-if="report.s3.length"><div>
+        <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="scroll"><table class="w-full mt-2">
+          <thead><tr><th>Đích</th><th>Đã gửi lên</th><th>Request</th><th>Request lỗi</th><th>Trung bình mỗi object</th><th>Log đã gửi</th><th>Log bị bỏ</th><th>Giờ thiếu log</th></tr></thead>
+          <tbody>
+            <template x-for="d in report.s3" :key="d.id + d.stream + d.backfill">
+              <tr>
+                <td><strong x-text="d.name"></strong><span class="hint block" x-text="d.backfill ? 'Đẩy bù từ Local' : `log ${d.stream}`"></span></td>
+                <td data-label="Đã gửi lên" x-text="bytes(d.bytes)"></td><td data-label="Request" x-text="count(d.requests)"></td><td data-label="Request lỗi" :class="d.failed && 'text-bad'" x-text="count(d.failed)"></td>
+                <td data-label="Trung bình mỗi object" x-text="d.object_bytes && !d.backfill ? bytes(d.object_bytes) : '–'"></td>
+                <td data-label="Log đã gửi" x-text="d.backfill ? '–' : count(d.logs)"></td><td data-label="Log bị bỏ" :class="d.lost && 'text-bad'" x-text="d.backfill ? '–' : count(d.lost)"></td>
+                <td data-label="Giờ thiếu log" :class="d.hours_missing + d.hours_gone && 'text-bad'" x-text="gapText(d)"></td>
+              </tr>
+            </template>
+            <tr><td><strong>Tổng</strong></td><td data-label="Đã gửi lên" x-text="bytes(sum(report.s3, 'bytes'))"></td><td data-label="Request" x-text="count(sum(report.s3, 'requests'))"></td><td data-label="Request lỗi" x-text="count(sum(report.s3, 'failed'))"></td><td colspan="4"></td></tr>
+          </tbody>
+        </table></div>
+        <p class="hint mt-2">Dung lượng là phần đã gửi lên sau khi nén, không phải phần đang chứa trong bucket. Số request gồm cả lần thử lại, không gồm nút Test.</p>
+      </div></template>
+    </section>
+
+    <template x-if="report.others.length">
+      <section aria-labelledby="r-other">
+        <h3 id="r-other">Đích khác</h3>
+        <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="scroll"><table class="w-full mt-2">
+          <thead><tr><th>Đích</th><th>Log đã gửi</th><th>Đã gửi</th><th>Log bị bỏ</th><th>Lỗi gửi</th></tr></thead>
+          <tbody><template x-for="d in report.others" :key="d.id + d.stream">
+            <tr><td><strong x-text="d.name"></strong><span class="hint block" x-text="types[d.type]?.label || 'đã xoá'"></span></td><td data-label="Log đã gửi" x-text="count(d.logs)"></td><td data-label="Đã gửi" x-text="bytes(d.bytes)"></td>
+              <td data-label="Log bị bỏ" :class="d.lost && 'text-bad'" x-text="count(d.lost)"></td><td data-label="Lỗi gửi" :class="d.errors && 'text-bad'" x-text="count(d.errors)"></td></tr>
+          </template></tbody>
+        </table></div>
+      </section>
+    </template>
+
+    <section aria-labelledby="r-inc">
+      <h3 id="r-inc">Sự cố</h3>
+      <p class="mt-2" x-show="report.uptime.app !== null" x-text="`App chạy ${percentText(report.uptime.app)} thời gian, Vector chạy ${percentText(report.uptime.vector)}.`"></p>
+      <p class="mt-2" x-show="!report.incident_count" x-text="report.tracked ? 'Không có sự cố nào kéo dài từ 1 phút.' : 'App chưa ghi sự cố trong kỳ này.'"></p>
+      <template x-if="report.incident_count">
+        <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="scroll"><table class="w-full mt-2">
+          <thead><tr><th>Bắt đầu</th><th>Kết thúc</th><th>Kéo dài</th><th>Mức độ</th><th>Nội dung</th></tr></thead>
+          <tbody><template x-for="i in report.incidents" :key="i.code + i.target + i.started">
+            <tr><td data-label="Bắt đầu" class="whitespace-nowrap" x-text="stamp(i.started)"></td><td data-label="Kết thúc" class="whitespace-nowrap" x-text="i.ended ? stamp(i.ended) : 'Đang xảy ra'"></td>
+              <td data-label="Kéo dài" class="whitespace-nowrap" x-text="duration((i.ended || report.generated_at) - i.started)"></td>
+              <td data-label="Mức độ" :class="i.level === 'critical' ? 'text-bad' : 'text-warn'" x-text="i.level === 'critical' ? 'Nghiêm trọng' : 'Cảnh báo'"></td><td data-label="Nội dung" x-text="i.text"></td></tr>
+          </template></tbody>
+        </table></div>
+      </template>
+      <p class="hint mt-2" x-show="report.incident_count > report.incidents.length" x-text="`Chỉ hiện ${report.incidents.length} trên ${report.incident_count} sự cố, mới nhất trước.`"></p>
+    </section>
+
+    <template x-if="report.changes">
+      <section aria-labelledby="r-chg">
+        <h3 id="r-chg">Thay đổi cấu hình</h3>
+        <p class="mt-2" x-text="`${count(report.change_count)} thao tác, ${count(report.wrong_passwords)} lần đăng nhập sai mật khẩu. Phần này chỉ Admin thấy.`"></p>
+        <template x-if="report.change_count">
+          <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="scroll"><table class="w-full mt-2">
+            <thead><tr><th>Lúc</th><th>User</th><th>Việc</th><th>Chi tiết</th></tr></thead>
+            <tbody><template x-for="(a, i) in report.changes" :key="i">
+              <tr><td data-label="Lúc" class="whitespace-nowrap" x-text="stamp(a.at)"></td><td data-label="User" x-text="a.username || '–'"></td><td data-label="Việc" x-text="a.action"></td><td data-label="Chi tiết" class="break-words" x-text="a.detail"></td></tr>
+            </template></tbody>
+          </table></div>
+        </template>
+        <p class="hint mt-2" x-show="report.change_count > report.changes.length" x-text="`Chỉ hiện ${report.changes.length} thao tác mới nhất.`"></p>
+      </section>
+    </template>
+  </main>
+  </template>
+
+  <template x-if="journal">
+  <main class="journal page max-w-[110rem] space-y-5">
+    <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="mr-auto">Nhật ký hệ thống</h2>
+        <a class="btn text-sm" x-show="journal.data?.enabled" :href="`/api/logs.txt?${journalQuery}`" download>Tải về</a>
+      </div>
+      <p class="hint mt-1">Log vận hành của app, Vector và docker-proxy. Secret đã được che, nhưng dòng lỗi của Vector có thể chứa nội dung log Sophos.</p>
+    </div>
+    <p class="rounded px-3 py-2 border bg-bad-bg text-bad border-bad" role="alert" x-show="journal.error" x-text="journal.error"></p>
+    <p x-show="!journal.data && !journal.error">Đang đọc…</p>
+
+    <template x-if="journal.data && !journal.data.enabled">
+      <section class="panel space-y-3">
+        <h3>Chưa bật theo dõi container</h3>
+        <p>Trang này đọc log của Docker qua docker-proxy. Để bật, làm trên máy chủ:</p>
+        <ol class="list-decimal pl-5 space-y-1.5">
+          <li>Mở file .env, sửa thành <code>COMPOSE_PROFILES=containers</code></li>
+          <li>Chạy <code>sudo ./setup.sh</code></li>
+          <li>Chạy <code>docker compose up -d</code></li>
+        </ol>
+        <p class="hint">Chưa bật thì vẫn xem được trên máy chủ bằng docker compose logs, hoặc sudo ./diagnose.sh.</p>
+      </section>
+    </template>
+
+    <template x-if="journal.data?.enabled">
+    <div class="space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-[repeat(3,11rem)_1fr] gap-3">
+        <template x-for="[key, label, options] in [['service', 'Container', services], ['level', 'Mức độ', levels], ['minutes', 'Khoảng thời gian', ranges]]" :key="key">
+          <label class="block text-sm"><span x-text="label"></span>
+            <select class="field mt-1" x-model="journal[key]" @change="fetchJournal()"><template x-for="(text, value) in options" :key="value"><option :value="value" :selected="value === journal[key]" x-text="text"></option></template></select>
+          </label>
+        </template>
+        <label class="block text-sm">Tìm trong nội dung
+          <input class="field mt-1" type="search" maxlength="200" x-model="journal.search" @input.debounce.500ms="journal && fetchJournal()">
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <label class="flex gap-2 items-center"><input type="checkbox" x-model="journal.auto"> Tự làm mới</label>
+        <div class="flex items-center gap-2">
+          <button class="switch" role="switch" :aria-checked="journal.data.debug_until ? 'true' : 'false'" aria-labelledby="t-debug" :disabled="busy" @click="setDebug(!journal.data.debug_until)"></button>
+          <span id="t-debug" x-text="journal.data.debug_until ? `App đang ghi mức DEBUG, tự tắt lúc ${clock(journal.data.debug_until)}` : 'App ghi mức DEBUG trong 1 giờ'"></span>
+        </div>
+      </div>
+      <p class="hint" x-text="journalCount"></p>
+      <p class="text-warn" x-show="journal.data.missing.length" x-text="`Không thấy container: ${journal.data.missing.join(', ')}.`"></p>
+      <ol class="entries">
+        <template x-for="r in journal.data.rows" :key="r.service + r.at">
+          <li :class="{ ERROR: 'text-bad', WARNING: 'text-warn', DEBUG: 'text-muted' }[r.level]">
+            <span class="tabular-nums" x-text="when(Date.parse(r.at) / 1000)"></span>
+            <span x-text="services[r.service]"></span>
+            <span x-text="{ ERROR: 'Lỗi', WARNING: 'Cảnh báo' }[r.level] || r.level"></span>
+            <span class="text" x-text="r.text"></span>
+          </li>
+        </template>
+      </ol>
+      <p class="hint">Docker giữ tối đa 50 MB log cho mỗi container và xoá khi container được tạo lại, ví dụ lúc nâng cấp. Sự cố và thay đổi cấu hình thì được giữ 400 ngày, xem ở Báo cáo.</p>
+    </div>
+    </template>
+  </main>
+  </template>
+
+  <template x-if="webhook">
+  <main class="page max-w-3xl space-y-5">
+    <h2>Cảnh báo qua webhook</h2>
+    <form class="space-y-5" @submit.prevent="saveWebhook">
+      <p class="hint">Collector gửi một HTTP POST dạng JSON khi có cảnh báo và khi cảnh báo hết. Cảnh báo phải kéo dài 1 phút mới gửi, cảnh báo nghiêm trọng được nhắc lại mỗi ngày.</p>
+      <p class="rounded bg-bad-bg text-bad px-3 py-2" x-show="webhook.last_error" x-text="`Lần gửi gần nhất lỗi: ${webhook.last_error}`"></p>
+      <label class="block">URL <input class="field mt-1" type="password" autocomplete="new-password" data-field="url" x-model="webhook.url" placeholder="https://alerts.example/hook" required></label>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <label class="block">Tên header (tuỳ chọn) <input class="field mt-1" data-field="header_name" x-model.trim="webhook.header_name" placeholder="Authorization" autocomplete="off"></label>
+        <label class="block">Giá trị header <input class="field mt-1" type="password" autocomplete="new-password" data-field="header_value" x-model="webhook.header_value"></label>
+      </div>
+      <label class="flex gap-2 items-center"><input type="checkbox" x-model="webhook.enabled"> Gửi cảnh báo</label>
+      <div>
+        <label class="flex gap-2 items-center"><input type="checkbox" x-model="webhook.heartbeat"> Gửi heartbeat mỗi 5 phút</label>
+        <p class="hint">Để hệ thống nhận tự báo khi cả máy chủ này ngừng chạy.</p>
+        <label class="block mt-3">Gửi tóm tắt báo cáo
+          <select class="field mt-1" x-model="webhook.report"><option value="off">Không gửi</option><option value="day">Mỗi ngày</option><option value="week">Mỗi tuần</option><option value="month">Mỗi tháng</option></select>
+          <span class="hint">Gửi lúc 08:00 sau khi kỳ kết thúc, bắt đầu từ kỳ kế tiếp.</span>
+        </label>
+      </div>
+      <label class="flex gap-2 items-center"><input type="checkbox" x-model="webhook.tls_verify"> Kiểm tra TLS certificate của máy nhận</label>
+      <p class="hint" x-text="`Gửi thành công gần nhất: ${when(webhook.last_sent_at)}`"></p>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-main" :disabled="busy">Lưu</button>
+        <button type="button" class="btn" :disabled="busy" @click="testWebhook" x-text="busy === 'test' ? 'Đang gửi…' : 'Test webhook'"></button>
+      </div>
+    </form>
+  </main>
+  </template>
+
+  <template x-if="page === 'user' && isAdmin">
+  <main class="page max-w-4xl space-y-6">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 class="mr-auto">Quản lý user</h2>
+      <button class="btn btn-main" x-show="!newUser" @click="startUser">Thêm user</button>
+    </div>
+    <p class="hint">Admin làm được mọi việc. Viewer xem được sơ đồ và số liệu, không sửa được gì và không xem được mẫu log.</p>
+    <template x-if="newUser">
+      <form id="new-user" class="rounded border border-line bg-surface p-4 grid sm:grid-cols-[1fr_1fr_auto] gap-4 items-start" @submit.prevent="addUser">
+        <label class="block">Tên đăng nhập <input class="field mt-1" autocomplete="off" pattern="[a-z0-9][a-z0-9._\-]+" title="Chữ thường, số và các dấu . _ -" data-field="username" x-model="newUser.username" @input="newUser.username = $event.target.value.toLowerCase()" required></label>
+        <label class="block">Mật khẩu (ít nhất 10 ký tự) <input class="field mt-1" type="password" autocomplete="new-password" minlength="10" data-field="password" x-model="newUser.password" required></label>
+        <label class="block">Quyền <select class="field mt-1" x-model="newUser.role"><option value="viewer">Viewer</option><option value="admin">Admin</option></select></label>
+        <div class="flex gap-2 sm:col-span-3"><button class="btn btn-main" :disabled="busy">Tạo user</button><button type="button" class="btn" @click="newUser = null">Huỷ</button></div>
+      </form>
+    </template>
+    <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm [&_td]:align-middle">
+      <thead><tr><th>Tên</th><th>Quyền</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+      <tbody><template x-for="u in users" :key="u.username"><tr>
+        <td class="font-semibold" x-text="u.username"></td>
+        <td><select class="field" :aria-label="'Quyền của ' + u.username" :disabled="busy" @change="changeRole(u, $event.target.value)"><option value="admin" :selected="u.role === 'admin'">Admin</option><option value="viewer" :selected="u.role === 'viewer'">Viewer</option></select></td>
+        <td><div class="flex flex-wrap justify-end gap-x-6 gap-y-2"><button type="button" class="link" @click="resetPassword(u)">Đặt lại mật khẩu</button><button type="button" class="link text-bad" @click="deleteUser(u)">Xoá</button></div></td>
+      </tr></template></tbody>
+    </table></div>
+  </main>
+  </template>
+
+  <template x-if="restoreForm">
+  <main class="page max-w-3xl space-y-6">
+    <h2>Tài khoản</h2>
+    <form class="space-y-4" @submit.prevent="changePassword">
+      <h3 x-text="`Đổi mật khẩu của ${me.username}`"></h3>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <label class="block">Mật khẩu hiện tại <input class="field mt-1" type="password" autocomplete="current-password" x-model="passwords.old" required></label>
+        <label class="block">Mật khẩu mới <input class="field mt-1" type="password" autocomplete="new-password" minlength="10" x-model="passwords.new" required></label>
+      </div>
+      <button class="btn" :disabled="busy">Đổi mật khẩu</button>
+    </form>
+    <template x-if="isAdmin">
+    <div class="space-y-6">
+      <section class="panel space-y-4">
+        <h3>Backup</h3>
+        <p class="hint">File chứa toàn bộ cấu hình, secret và user, mã hoá bằng mật khẩu dưới đây. Không gồm log, file .env và certificate.</p>
+        <form class="flex flex-wrap items-end gap-3" @submit.prevent="downloadBackup">
+          <label class="flex-1 min-w-48">Mật khẩu cho file <input class="field mt-1" type="password" autocomplete="new-password" minlength="10" x-model="backupForm.password" required></label>
+          <label class="flex gap-2 items-center py-1.5"><input type="checkbox" x-model="backupForm.metrics"> Kèm lịch sử metrics</label>
+          <button class="btn" :disabled="busy">Tải backup</button>
+        </form>
+      </section>
+
+      <section class="panel space-y-4">
+        <h3>Restore</h3>
+        <form class="flex flex-wrap items-end gap-3" @submit.prevent="restore(true)">
+          <label class="flex-1 min-w-48">File backup <input class="field mt-1" type="file" accept=".backup" @change="restoreForm.file = $event.target.files[0]; restoreForm.plan = null" required></label>
+          <label class="flex-1 min-w-48">Mật khẩu của file <input class="field mt-1" type="password" autocomplete="off" x-model="restoreForm.password" required></label>
+          <button class="btn" :disabled="busy">Xem trước</button>
+        </form>
+        <template x-if="restoreForm.plan">
+          <div class="space-y-3">
+            <p x-text="`Bản backup lúc ${when(restoreForm.plan.created_at)}${restoreForm.plan.metrics ? ', có kèm lịch sử metrics' : ''}.`"></p>
+            <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th><span class="sr-only">Mục</span></th><th>Đang dùng</th><th>Sau khi Restore</th></tr></thead>
+              <tbody><template x-for="row in restoreRows(restoreForm.plan)" :key="row.label"><tr><td class="text-muted" x-text="row.label"></td><td x-text="row.now"></td><td x-text="row.next"></td></tr></template></tbody></table></div>
+            <p class="rounded bg-warn-bg text-warn px-3 py-2" x-show="restoreForm.plan.stale_centrals.length" x-text="`${restoreForm.plan.stale_centrals.join(', ')}: vị trí đọc đã quá 24 giờ nên sẽ lấy lại log cũ như lần đầu kết nối. Phần log cũ hơn không lấy lại được từ Sophos.`"></p>
+            <button type="button" class="btn btn-bad" :disabled="busy" @click="restore(false)">Restore, thay cấu hình hiện tại</button>
+          </div>
+        </template>
+      </section>
+
+      <section class="panel">
+        <h3>Nhật ký thao tác</h3>
+        <p class="hint">200 việc gần nhất. Lưu 90 ngày.</p>
+        <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto max-h-96"><table class="w-full text-sm mt-1">
+          <thead><tr><th>Lúc</th><th>User</th><th>IP</th><th>Việc</th></tr></thead>
+          <tbody><template x-for="(a, i) in auditLog" :key="i"><tr><td class="whitespace-nowrap" x-text="when(a.at)"></td><td x-text="a.username"></td><td x-text="a.ip"></td><td><span x-text="a.action"></span> <span class="hint break-all" x-text="a.detail"></span></td></tr></template></tbody>
+        </table></div>
+      </section>
+    </div>
+    </template>
+  </main>
+  </template>
+
+  <dialog class="drawer" aria-labelledby="t-drawer" @close="closed">
+    <div class="p-5 sm:p-7 space-y-6">
+      <div class="flex items-start gap-4">
+        <h2 id="t-drawer" class="mr-auto break-words min-w-0" x-text="title"></h2>
+        <button class="btn text-sm" @click="close">Đóng</button>
+      </div>
+      <p x-show="notice" class="rounded px-3 py-2 border" role="status" :class="notice?.bad ? 'bg-bad-bg text-bad border-bad' : 'bg-bg border-accent'" x-text="notice?.text"></p>
+
+      <!-- Lịch sử số log -->
+      <template x-if="chart">
+        <section :aria-label="isGauge ? 'Tài nguyên máy chủ theo thời gian' : 'Số log theo thời gian'">
+          <div class="flex gap-2 mb-3" x-show="panel?.kind === 'vector' && status.host">
+            <template x-for="[name, label] in [['src:*', 'Số log'], ['host:cpu', 'CPU máy chủ'], ['host:memory', 'RAM máy chủ']]" :key="name">
+              <button type="button" class="btn text-sm" :aria-pressed="chart.name === name ? 'true' : 'false'" :class="chart.name === name && 'border-accent text-accent'" @click="loadChart(name, chart.span)" x-text="label"></button>
+            </template>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-sm mr-auto tabular-nums" aria-live="polite" x-text="chartText"></p>
+            <div class="flex gap-2">
+            <template x-for="(label, span) in spans" :key="span">
+              <button type="button" class="btn text-sm" :aria-pressed="chart.span === span ? 'true' : 'false'" :class="chart.span === span && 'border-accent text-accent'" @click="loadChart(chart.name, span)" x-text="label"></button>
+            </template>
+            </div>
+          </div>
+          <div class="bars" @mouseleave="chart.hover = null">
+            <template x-for="p in chart.points" :key="p[0]">
+              <div @mouseenter="chart.hover = p"><span :style="`height:${p[1] ? Math.max(2, 100 * p[1] / chartTop) : 0}%`" :class="p[2] && 'lost'"></span></div>
+            </template>
+          </div>
+          <div class="flex justify-between hint tabular-nums" x-show="chart.points.length">
+            <span x-text="when(chart.points[0]?.[0])"></span><span x-show="chart.points.some((p) => p[1])" x-text="chartPeak"></span>
+          </div>
+        </section>
+      </template>
+
+      <fieldset class="contents" :disabled="!isAdmin">
+      <!-- Chọn loại nguồn hoặc đích -->
+      <template x-if="panel?.kind === 'add-source'">
+        <div class="space-y-3">
+          <button class="choice" @click="newSource('firewall')"><svg class="glyph" aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Sophos Firewall</strong><span class="hint block">Firewall tự đẩy log tới collector qua syslog.</span></span></button>
+          <button class="choice" @click="newSource('central')"><svg class="glyph" aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Sophos Central</strong><span class="hint block">Collector kéo Event, Alert, Detection, Audit và Case qua API. Cần Client ID và Client Secret.</span></span></button>
+        </div>
+      </template>
+      <template x-if="panel?.kind === 'add-dest'">
+        <div class="space-y-3">
+          <template x-for="(t, key) in types" :key="key">
+            <button class="choice" @click="newDestination(key, key === 'aws_s3' && !primaryTaken)"><svg class="glyph" aria-hidden="true"><use :href="'#i-' + t.icon"/></svg><strong x-text="t.label"></strong></button>
+          </template>
+        </div>
+      </template>
+
+      <!-- Sophos Firewall -->
+      <template x-if="panel?.kind === 'firewall' && form">
+        <form class="space-y-5" @submit.prevent="saveFirewall">
+        <section class="border-b border-line pb-5" x-show="isAdmin && !panel.isNew">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="mr-auto">Log trực tiếp</h3>
+            <button type="button" class="btn text-sm" x-show="!live?.until" :disabled="busy" @click="startLive" x-text="busy === 'live' ? 'Đang bật…' : 'Xem trong 5 phút'"></button>
+            <button type="button" class="btn text-sm" x-show="live?.until" @click="stopLive">Dừng</button>
+          </div>
+          <p class="hint mt-1">Log thô và kết quả parse của Firewall này, tối đa 5 dòng mỗi giây. Không lưu lại.</p>
+          <template x-if="live">
+            <div class="mt-3" aria-live="polite">
+              <p class="text-sm" x-text="live.until ? `Đã thấy ${count(live.count)} dòng, tự dừng lúc ${clock(live.until)}.` : 'Đã dừng.'"></p>
+              <div class="mt-2 text-sm rounded bg-warn-bg text-warn px-3 py-2" x-show="!live.lines.length">
+                <p>Chưa có dòng nào. Vector cần vài giây để bắt đầu. Nếu vẫn không thấy, kiểm tra:</p>
+                <ul class="list-disc pl-5 mt-1">
+                  <li>Syslog server trên Firewall trỏ đúng IP và cổng của máy chủ này.</li>
+                  <li>IP và Device ID bên dưới đúng với thiết bị. <button type="button" class="underline underline-offset-4" x-show="status.pending" @click="close(); $nextTick(() => open('pending'))" x-text="`Có ${status.pending} thiết bị đang bị chặn, bấm để xem.`"></button></li>
+                  <li x-show="form.tls_only">Firewall này chỉ nhận qua TLS, cổng 6514.</li>
+                </ul>
+              </div>
+              <template x-for="(r, i) in live.lines" :key="r.seq">
+                <details class="border-b border-line py-2" :open="r.seq === 1">
+                  <summary class="text-sm"><span class="tabular-nums" x-text="new Date(r.at * 1000).toLocaleTimeString('vi-VN')"></span> <span :class="!r.parsed && 'text-bad'" x-text="liveTitle(r)"></span></summary>
+                  <div class="grid sm:grid-cols-2 gap-4 mt-2 text-sm">
+                    <div class="min-w-0"><p class="text-muted" x-text="`Log thô từ ${r.ip}`"></p><pre class="whitespace-pre-wrap break-all mt-1" x-text="r.raw"></pre></div>
+                    <div class="min-w-0"><p class="text-muted">Kết quả parse</p>
+                      <dl class="fields mt-1" x-show="r.fields"><template x-for="(value, name) in r.fields || {}" :key="name"><div><dt x-text="name"></dt><dd x-text="value"></dd></div></template></dl>
+                      <p class="mt-1" x-show="!r.fields" x-text="r.long ? 'Không hiện vì dòng quá dài. Log thật vẫn được parse và lưu bình thường.' : 'Log không có dạng key=value. Log vẫn được lưu nguyên văn, kèm parse_error.'"></p></div>
+                  </div>
+                </details>
+              </template>
+            </div>
+          </template>
+        </section>
+        <label class="block" x-show="panel.isNew">Tên
+          <input class="field mt-1" data-field="id" :value="form.id" @input="form.id = $event.target.value = slug($event.target.value)" required maxlength="32" placeholder="fw-ha-noi">
+          <span class="hint">Chữ thường, số và dấu gạch ngang. Tên này không đổi được sau khi lưu.</span>
+        </label>
+        <label class="block">Tên hiển thị (tuỳ chọn)
+          <input class="field mt-1" data-field="name" x-model.trim="form.name" maxlength="64" placeholder="Chi nhánh Hà Nội">
+        </label>
+        <label class="block">IP
+          <input class="field mt-1" data-field="ips" x-model="form.ipText" placeholder="192.0.2.10" inputmode="decimal" :required="panel.isNew">
+          <span class="hint">Địa chỉ mà collector nhìn thấy khi log gửi tới. Nhiều IP thì cách nhau bằng dấu phẩy.</span>
+        </label>
+        <div>
+          <label class="block">Device ID
+            <input class="field mt-1" data-field="device_ids" x-model="form.deviceText" placeholder="C01001XXXXXXXXX">
+          </label>
+          <p class="hint">Giá trị device_id trong log. Cụm HA thì nhập cả hai máy, cách nhau bằng dấu phẩy.</p>
+          <p class="mt-1 text-sm text-warn" x-show="!form.deviceText.trim() && !form.noId">Đang để trống: mọi thiết bị gửi từ IP trên đều được nhận.</p>
+          <label class="flex gap-2 items-center mt-2"><input type="checkbox" x-model="form.noId"> Nhận cả log không có Device ID từ IP trên</label>
+        </div>
+        <label class="block">Báo khi không có log trong (phút, 0 là tắt)
+          <input class="field mt-1" type="number" min="0" max="10080" data-field="silent_minutes" x-model.number="form.silent_minutes" required>
+        </label>
+        <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.enabled"> Nhận log từ Firewall này</label>
+        <details class="panel"><summary>Gửi log qua TLS, cổng 6514</summary>
+          <div class="mt-3 space-y-4">
+            <p>Trên Firewall: import <a class="underline underline-offset-4" href="/api/tls/ca.crt" download>CA của collector</a>, đặt syslog server bằng tên DNS trong certificate của collector, port 6514, rồi bật Secure log transmission.</p>
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.tls_only"> Chỉ nhận qua TLS, bỏ log của Firewall này gửi tới cổng 514</label>
+            <div>
+              <label class="block">CA đã ký certificate của Firewall này (PEM)
+                <textarea class="field mt-1 font-mono text-sm" rows="4" data-field="ca_cert" x-model="form.ca_cert" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+              </label>
+              <label class="btn text-sm inline-block mt-2">Chọn file<input class="sr-only" type="file" accept=".pem,.crt,.cer" @change="readCa"></label>
+              <p class="hint mt-1">Chỉ cần khi bật kiểm tra certificate ở phần dưới. Lấy trong mục Certificate authorities của Firewall, thường là CA tên Default.</p>
+            </div>
+          </div>
+        </details>
+        <details class="panel"><summary>Cổng nhận log, dùng chung cho mọi Firewall</summary>
+          <div class="mt-3 space-y-2">
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.ports.udp_enabled"> Syslog UDP, cổng 514</label>
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.ports.tcp_enabled"> Syslog TCP không mã hoá, cổng 514</label>
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.ports.tls_enabled"> Syslog TLS, cổng 6514</label>
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.ports.tls_verify"> Cổng 6514 chỉ nhận thiết bị có certificate do CA đã khai báo ký</label>
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.ports.keep_raw_message"> Giữ log gốc bên cạnh bản đã parse</label>
+          </div>
+        </details>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-main" :disabled="busy">Lưu</button>
+          <button type="button" class="btn btn-bad sm:ml-auto" x-show="!panel.isNew" :disabled="busy" @click="deleteFirewall">Xoá</button>
+        </div>
+        </form>
+      </template>
+
+      <!-- Firewall chờ cho phép -->
+      <template x-if="panel?.kind === 'pending'">
+        <div class="space-y-6">
+          <p class="hint" x-show="!isAdmin">Chỉ Admin xem được mẫu log và cho phép Firewall.</p>
+          <p class="hint" x-show="isAdmin && !pending.length">Không có Firewall nào đang chờ.</p>
+          <template x-for="d in pending" :key="d.ip + d.device_id">
+            <section class="panel space-y-3">
+              <h3 x-text="d.name || 'Thiết bị không rõ tên'"></h3>
+              <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+                <dt class="text-muted">IP</dt><dd class="tabular-nums" x-text="d.ip"></dd>
+                <dt class="text-muted">Device ID</dt><dd class="break-all" x-text="d.device_id || 'Log không có trường này'"></dd>
+                <dt class="text-muted">Log đã chặn</dt><dd x-text="d.blocked == null ? 'Chưa có số liệu' : count(d.blocked)"></dd>
+                <dt class="text-muted">Gần nhất</dt><dd x-text="when(d.last_seen)"></dd>
+              </dl>
+              <p class="rounded bg-warn-bg text-warn px-3 py-2" x-show="d.same_device" x-text="`Đây là thiết bị của ${sourceName(d.same_device)}, nhưng gửi từ IP mới.`"></p>
+              <p class="rounded bg-warn-bg text-warn px-3 py-2" x-show="!d.same_device && d.same_ip.length" x-text="`IP này đã thuộc ${d.same_ip.map((id) => sourceName(id)).join(', ')}. Có thể là máy còn lại của cụm HA, máy mới thay, hoặc Firewall khác sau cùng NAT.`"></p>
+              <details><summary>Xem mẫu log</summary><template x-for="(m, i) in d.samples" :key="i"><pre class="whitespace-pre-wrap break-all text-sm mt-2 border-l border-line pl-3" x-text="m"></pre></template></details>
+              <div class="flex flex-wrap items-end gap-2" x-show="d.same_device">
+                <button type="button" class="btn btn-main" :disabled="busy" @click="decide(d, 'replace_ip', d.same_device)">Đổi sang IP mới</button>
+                <button type="button" class="btn" :disabled="busy" @click="decide(d, 'merge', d.same_device)">Nhận cả hai IP</button>
+              </div>
+              <div class="flex flex-wrap items-end gap-2" x-show="!d.same_device">
+                <label class="flex-1 min-w-40">Tên mới <input class="field mt-1" :value="names[d.ip + '|' + d.device_id]" @input="names[d.ip + '|' + d.device_id] = $event.target.value = slug($event.target.value)" maxlength="32" placeholder="fw-ha-noi"></label>
+                <button type="button" class="btn" :class="!d.same_ip.length && 'btn-main'" :disabled="busy || !names[d.ip + '|' + d.device_id]" @click="decide(d, 'allow', names[d.ip + '|' + d.device_id])">Cho phép</button>
+              </div>
+              <div class="flex flex-wrap items-end gap-2" x-show="!d.same_device && firewall.sources.length">
+                <label class="flex-1 min-w-40">Hoặc gộp vào
+                  <select class="field mt-1" x-model="mergeInto[d.ip + '|' + d.device_id]">
+                    <option value="">Chọn Firewall</option>
+                    <template x-for="s in firewall.sources" :key="s.id"><option :value="s.id" :selected="s.id === mergeInto[d.ip + '|' + d.device_id]" x-text="s.name || s.id"></option></template>
+                  </select>
+                </label>
+                <button type="button" class="btn" :class="d.same_ip.length && 'btn-main'" :disabled="busy || !mergeInto[d.ip + '|' + d.device_id]" @click="decide(d, 'merge', mergeInto[d.ip + '|' + d.device_id])">Gộp</button>
+              </div>
+              <button type="button" class="btn btn-bad" :disabled="busy" @click="decide(d, 'deny')">Từ chối</button>
+            </section>
+          </template>
+          <section class="panel" x-show="firewall.denied.length">
+            <h3>Đã từ chối</h3>
+            <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm mt-1">
+              <thead><tr><th>IP</th><th>Device ID</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+              <tbody><template x-for="d in firewall.denied" :key="d.ip + d.device_id">
+                <tr><td x-text="d.ip"></td><td class="break-all" x-text="d.device_id || 'không có'"></td><td class="text-right"><button type="button" class="underline underline-offset-4" :disabled="busy" @click="decide(d, 'ask_again')">Hỏi lại</button></td></tr>
+              </template></tbody>
+            </table></div>
+          </section>
+        </div>
+      </template>
+
+      <!-- Sophos Central -->
+      <template x-if="panel?.kind === 'central' && form">
+        <form class="space-y-5" @submit.prevent="saveCentral">
+        <template x-if="centralLive">
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <dt class="text-muted">Sync thành công</dt><dd x-text="when(centralLive.last_success_at)"></dd>
+            <dt class="text-muted">Lần gần nhất</dt><dd x-text="centralCounts()"></dd>
+            <dt class="text-muted">Tenant ID</dt><dd class="break-all" x-text="centralLive.tenant_id || 'Có sau lần sync đầu tiên'"></dd>
+            <dt class="text-muted">Data region</dt><dd class="break-all" x-text="centralLive.data_region || 'Có sau lần sync đầu tiên'"></dd>
+          </dl>
+        </template>
+        <label class="block" x-show="panel.isNew">Tên
+          <input class="field mt-1" data-field="id" :value="form.id" @input="form.id = $event.target.value = slug($event.target.value)" required maxlength="32" placeholder="central-hq">
+          <span class="hint">Chữ thường, số và dấu gạch ngang. Tên này không đổi được sau khi lưu.</span>
+        </label>
+        <label class="block">Tên hiển thị (tuỳ chọn)
+          <input class="field mt-1" data-field="name" x-model.trim="form.name" maxlength="64" placeholder="Trụ sở chính">
+        </label>
+        <label class="block">Client ID <input class="field mt-1" data-field="client_id" x-model.trim="form.client_id" required autocomplete="off"></label>
+        <label class="block">Client Secret <input class="field mt-1" type="password" data-field="client_secret" x-model="form.client_secret" required autocomplete="new-password"></label>
+        <p class="hint">Tạo trong Sophos Central, mục API Credentials Management. Chỉ dùng credential cấp tenant. Đổi Client ID thì app lấy lại log cũ như lần đầu kết nối.</p>
+        <label class="flex gap-2 items-center"><input type="checkbox" x-model="form.enabled"> Tự động kéo log</label>
+        <fieldset x-data="{ open: '' }" @click.outside="open = ''">
+          <legend>Loại log cần lấy</legend>
+          <p class="hint">Bấm dấu ? để xem từng loại là gì. Mỗi loại nằm ở một thư mục riêng.</p>
+          <template x-for="t in centralTypes" :key="t.id">
+            <div class="relative flex items-center justify-between" @keydown.escape="if (open) { open = ''; $event.preventDefault() }">
+              <label class="flex gap-2 items-center py-2"><input type="checkbox" :value="t.id" data-field="log_types" x-model="form.log_types"> <span x-text="t.label"></span></label>
+              <button type="button" class="help" :data-type="t.id" :aria-label="`${t.label} là gì?`" :aria-expanded="open === t.id" @click="open = open === t.id ? '' : t.id"><span>?</span></button>
+              <p class="help-text" role="status" x-show="open === t.id" x-text="t.help"></p>
+            </div>
+          </template>
+          <label class="block mt-2" x-show="form.log_types.includes('detections')">Mức Detection thấp nhất
+            <select class="field mt-1" data-field="detection_min_severity" x-model.number="form.detection_min_severity">
+              <template x-for="[value, label] in severities" :key="value"><option :value="value" :selected="value === form.detection_min_severity" x-text="label"></option></template>
+            </select>
+          </label>
+        </fieldset>
+        <details class="panel"><summary>Nâng cao</summary>
+          <div class="grid sm:grid-cols-2 items-end gap-4 mt-3">
+            <label class="block">Lấy log mới mỗi (giây) <input class="field mt-1" type="number" min="30" max="86400" data-field="poll_interval_sec" x-model.number="form.poll_interval_sec"></label>
+            <label class="block">Lần đầu kết nối, lấy lại log cũ trong (phút) <input class="field mt-1" type="number" min="0" max="1430" data-field="from_date_offset_minutes" x-model.number="form.from_date_offset_minutes"></label>
+          </div>
+          <button type="button" class="btn btn-bad mt-4" x-show="!panel.isNew" :disabled="busy" @click="resetCursor">Lấy lại log cũ</button>
+        </details>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-main" :disabled="busy">Lưu</button>
+          <button type="button" class="btn" :disabled="busy" @click="testCentral" x-text="busy === 'test' ? 'Đang test…' : 'Test Sophos API'"></button>
+          <button type="button" class="btn" x-show="!panel.isNew" :disabled="busy" @click="syncCentral" x-text="busy === 'sync' ? 'Đang sync…' : 'Force Sync'"></button>
+          <button type="button" class="btn btn-bad sm:ml-auto" x-show="!panel.isNew" :disabled="busy" @click="deleteCentral">Xoá</button>
+        </div>
+        </form>
+      </template>
+
+      <!-- Vector -->
+      <template x-if="panel?.kind === 'vector'">
+        <div class="space-y-6">
+          <p class="hint" x-show="!status.sinks.length">Chưa có đích nào đang chạy. Bật Local Storage hoặc thiết lập S3 để bắt đầu lưu log.</p>
+          <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto" x-show="status.sinks.length">
+              <table class="w-full text-sm mt-1">
+                <thead><tr><th>Đích</th><th>Đã gửi</th><th>Lỗi</th><th>Bị bỏ</th><th class="w-2/5">Buffer</th></tr></thead>
+                <tbody>
+                  <template x-for="s in status.sinks" :key="s.name">
+                    <tr>
+                      <td class="font-semibold" x-text="sinkLabel(s.name)"></td>
+                      <td x-text="count(s.sent)"></td>
+                      <td x-text="count(s.errors)"></td>
+                      <td :class="s.discard_alert_at && 'text-bad font-semibold'">
+                        <span x-text="count(s.discarded)"></span>
+                        <span x-show="s.dropped_by_policy" class="hint block" x-text="`+${count(s.dropped_by_policy)} do buffer đầy`"></span>
+                      </td>
+                      <td>
+                        <div class="h-2 rounded bg-bg overflow-hidden"><div class="h-full" :class="percent(s.buffer_bytes, s.buffer_usable_bytes) >= 80 ? 'bg-warn' : 'bg-accent'" :style="`width:${percent(s.buffer_bytes, s.buffer_usable_bytes)}%`"></div></div>
+                        <span class="hint" x-text="`${bytes(s.buffer_bytes)} / ${bytes(s.buffer_usable_bytes)} dùng được`"></span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+          </div>
+          <template x-if="status.host">
+            <section class="panel">
+              <h3>Máy chủ</h3>
+              <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2 tabular-nums">
+                <div><dt class="hint">CPU</dt><dd x-text="`${percentText(status.host.cpu_percent)} của ${status.host.cpus} nhân`"></dd></div>
+                <div><dt class="hint">RAM đã dùng</dt><dd x-text="`${bytes(status.host.memory_used)} / ${bytes(status.host.memory_total)}`"></dd></div>
+                <div><dt class="hint" x-text="status.host.shared_load ? 'Tải của máy vật lý 1, 5, 15 phút' : 'Tải 1, 5, 15 phút'"></dt><dd x-text="status.host.load.map((v) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })).join(' · ')"></dd></div>
+                <div><dt class="hint">Đã chạy</dt><dd x-text="duration(status.host.uptime)"></dd></div>
+              </dl>
+            </section>
+          </template>
+          <section class="panel">
+            <h3>Container</h3>
+            <p class="hint" x-show="!status.containers">Chưa bật. Trong file .env đặt COMPOSE_PROFILES=containers, chạy lại sudo ./setup.sh rồi docker compose up -d.</p>
+            <p class="hint" x-show="status.containers && !status.containers.length">Chưa đọc được trạng thái container.</p>
+            <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto" x-show="status.containers?.length"><table class="w-full text-sm mt-1">
+              <thead><tr><th>Tên</th><th>Trạng thái</th><th>CPU</th><th>RAM</th><th>Chạy lại trong 10 phút</th></tr></thead>
+              <tbody><template x-for="c in status.containers || []" :key="c.service"><tr>
+                <td class="font-semibold" x-text="c.service"></td>
+                <td :class="(c.state !== 'running' || c.health === 'unhealthy') && 'text-bad font-semibold'" x-text="c.status"></td>
+                <td x-text="c.memory_limit ? percentText(c.cpu_percent) : ''"></td>
+                <td x-text="c.memory_limit ? `${bytes(c.memory_used)} / ${bytes(c.memory_limit)}` : ''"></td>
+                <td x-text="c.restarts"></td>
+              </tr></template></tbody>
+            </table></div>
+          </section>
+          <template x-if="chart?.totals && Object.keys(chart.totals).length">
+            <section class="panel">
+              <h3 x-text="`Tổng trong ${spans[chart.span]}`"></h3>
+              <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm mt-1">
+                <thead><tr><th>Tên</th><th>Số log</th><th>Bị bỏ</th><th>Lỗi</th></tr></thead>
+                <tbody><template x-for="(t, name) in chart.totals" :key="name"><tr><td x-text="historyLabel(name)"></td><td x-text="count(t.count)"></td><td :class="t.lost && 'text-bad'" x-text="count(t.lost)"></td><td x-text="count(t.errors)"></td></tr></template></tbody>
+              </table></div>
+            </section>
+          </template>
+          <template x-if="config">
+            <section class="panel space-y-3">
+              <h3>Cấu hình đang dùng</h3>
+              <p class="hint" x-text="`Render gần nhất: ${when(config.last_render_at)}. Secret đã được che.`"></p>
+              <p class="rounded bg-bad-bg text-bad px-3 py-2" x-show="config.reload_failed">Vector chưa nhận cấu hình này. <button type="button" class="underline underline-offset-4" @click="go('nhat-ky/vector')">Xem nhật ký của Vector</button></p>
+              <details><summary>Xem YAML</summary><pre class="overflow-x-auto text-sm mt-3" tabindex="0" x-text="config.yaml"></pre></details>
+            </section>
+          </template>
+        </div>
+      </template>
+
+      <!-- Local Storage -->
+      <template x-if="panel?.kind === 'local' && local">
+      <div class="space-y-6">
+        <form class="space-y-4" @submit.prevent="saveLocal">
+          <label class="flex gap-2 items-center"><input type="checkbox" x-model="local.enabled"> Lưu log trên đĩa của máy chủ</label>
+          <div class="grid sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block">Số ngày lưu <input class="field mt-1" type="number" min="1" max="365" data-field="retention_days" x-model.number="local.retention_days"></label>
+              <div class="flex gap-2 mt-2">
+                <button type="button" class="btn text-sm" @click="local.retention_days = 14">14 ngày</button>
+                <button type="button" class="btn text-sm" @click="local.retention_days = 30">30 ngày</button>
+              </div>
+            </div>
+            <label class="block">Cảnh báo khi đĩa dùng (%) <input class="field mt-1" type="number" min="1" max="99" data-field="warn_percent" x-model.number="local.warn_percent"></label>
+            <label class="block">Xoá khẩn cấp từ (%) <input class="field mt-1" type="number" min="2" max="99" data-field="emergency_purge_percent" x-model.number="local.emergency_purge_percent"></label>
+          </div>
+          <div class="flex flex-wrap gap-x-6 gap-y-2">
+            <label class="flex gap-2 items-center"><input type="checkbox" value="firewall" x-model="local.streams"> Log Firewall</label>
+            <label class="flex gap-2 items-center"><input type="checkbox" value="central" x-model="local.streams"> Log Central</label>
+            <label class="flex gap-2 items-center"><input type="checkbox" x-model="local.write_manifest"> Ghi manifest SHA-256</label>
+            <label class="flex gap-2 items-center">Giờ dọn (UTC) <input class="field w-20" type="number" min="0" max="23" data-field="purge_hour_utc" x-model.number="local.purge_hour_utc"></label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-main" :disabled="busy">Lưu</button>
+            <button type="button" class="btn" :disabled="busy" @click="testLocal">Test ghi đĩa</button>
+            <button type="button" class="btn" :disabled="busy" @click="cleanup">Dọn file cũ ngay</button>
+          </div>
+        </form>
+
+        <section class="panel">
+          <h3>Theo từng nguồn</h3>
+          <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm mt-1">
+            <thead><tr><th>Nguồn</th><th>Số ngày riêng</th><th>Dung lượng</th><th>Đang lưu</th><th>Ghi gần nhất</th></tr></thead>
+            <tbody><template x-for="r in localRows" :key="r.key"><tr>
+              <td class="font-semibold" x-text="r.label"></td>
+              <td><input class="field w-24" type="number" min="1" max="365" x-show="r.source" :aria-label="'Số ngày lưu của ' + r.label" :placeholder="local.source_retention[r.source] || local.retention_days" :value="local.source_retention[r.daysKey] || ''" @input="setRetention(r.daysKey, $event.target.value)"></td><td x-text="bytes(r.size)"></td><td x-text="`${r.days} ngày`"></td><td x-text="when(r.last_at)"></td>
+            </tr></template></tbody>
+          </table></div>
+          <p class="hint mt-2">Để trống thì dùng số ngày chung. Sửa xong bấm Lưu ở trên.</p>
+        </section>
+
+        <section class="panel">
+          <h3>Dung lượng</h3>
+          <dl class="mt-3 grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <dt class="text-muted">Đĩa</dt><dd x-text="`${bytes(stats.used)} / ${bytes(stats.total)} (${stats.percent}%)`"></dd>
+            <dt class="text-muted">Còn trống</dt><dd x-text="bytes(stats.free)"></dd>
+            <dt class="text-muted">Firewall</dt><dd x-text="bytes(stats.streams.firewall)"></dd>
+            <dt class="text-muted">Central</dt><dd x-text="bytes(stats.streams.central)"></dd>
+            <dt class="text-muted">Đang lưu</dt><dd x-text="stats.oldest ? `${stats.days_stored} ngày, ${day(stats.oldest)} đến ${day(stats.newest)}` : 'Chưa có file'"></dd>
+            <dt class="text-muted">Trung bình</dt><dd x-text="stats.bytes_per_day == null ? '–' : bytes(stats.bytes_per_day) + ' mỗi ngày'"></dd>
+            <dt class="text-muted">Dự báo</dt><dd x-text="forecast(stats)"></dd>
+          </dl>
+          <div class="hint mt-4 pt-4 border-t border-line flex flex-wrap items-center gap-2">
+            Ước tính: <input class="field w-20" type="number" min="0" aria-label="GB log thô mỗi ngày" x-model.number="estimate.gbPerDay"> GB log thô mỗi ngày, nén
+            <input class="field w-16" type="number" min="1" aria-label="Tỷ lệ nén" x-model.number="estimate.ratio"> lần, cần khoảng
+            <strong class="text-ink" x-text="estimated() + ' GB'"></strong>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h3>File theo ngày (UTC)</h3>
+          <p class="hint mt-2" x-show="!stats.days.length">Chưa có file. File đầu tiên xuất hiện sau khi bật Local Storage và có log gửi tới.</p>
+          <template x-for="d in stats.days" :key="d.day">
+            <details class="border-t border-line mt-2 pt-2 text-sm" @toggle="toggleDay(d, $event.target.open)">
+              <summary class="cursor-pointer grid grid-cols-[6.5rem_1fr_5rem] gap-3 items-center" :title="`Firewall ${bytes(d.firewall)}, Central ${bytes(d.central)}`">
+                <span class="tabular-nums" x-text="day(d.day)"></span>
+                <span class="h-2.5"><span class="block h-full rounded-r bg-accent" :style="`width:${Math.max(0.5, percent(d.size, chartMax()))}%`"></span></span>
+                <span class="text-right tabular-nums" x-text="bytes(d.size)"></span>
+              </summary>
+              <template x-if="d.files"><table class="mt-2 ml-4"><tbody>
+                <template x-for="f in d.files" :key="f.source + f.type + f.name"><tr><td x-text="(f.source ? sourceName(f.source) : '') + (f.type ? ` · ${typeLabel(f.type)}` : '')"></td><td x-text="f.name"></td><td x-text="bytes(f.size)"></td></tr></template>
+              </tbody></table></template>
+            </details>
+          </template>
+        </section>
+
+        <section class="panel">
+          <h3>Lịch sử xoá</h3>
+          <p class="hint mt-2" x-show="!history.length">Chưa xoá file nào từ lần khởi động gần nhất.</p>
+          <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto" x-show="history.length"><table class="w-full text-sm mt-1">
+            <thead><tr><th>Thời điểm</th><th>File</th><th>Dung lượng</th><th>Lý do</th></tr></thead>
+            <tbody><template x-for="h in history" :key="h.source + h.type + h.name + h.at">
+              <tr><td x-text="when(h.at)"></td><td x-text="[h.source, h.type, h.name].filter(Boolean).join('/')"></td><td x-text="bytes(h.size)"></td><td x-text="h.reason === 'emergency' ? 'Đĩa sắp đầy' : 'Quá hạn lưu'"></td></tr>
+            </template></tbody>
+          </table></div>
+        </section>
+      </div>
+      </template>
+
+      <!-- Đích -->
+      <template x-if="panel?.kind === 'dest' && form">
+      <form class="space-y-5" @submit.prevent="saveDestination">
+        <div>
+          <div class="flex items-center gap-3">
+            <button type="button" class="switch" role="switch" aria-label="Bật đích này" :aria-checked="form.enabled ? 'true' : 'false'" @click="form.enabled = !form.enabled"></button>
+            <strong :class="!form.enabled && 'text-muted'" x-text="form.enabled ? 'Đang bật' : 'Đang tắt'"></strong>
+          </div>
+          <p class="hint mt-1" x-show="!form.enabled">Khi tắt, chỉ cần có tên là lưu được. Phần còn lại điền sau, trước khi bật.</p>
+        </div>
+        <template x-if="gaps.length">
+          <div class="rounded bg-warn-bg text-warn px-3 py-3 space-y-2">
+            <p x-text="`S3 thiếu log trong các giờ: ${[...new Set(gaps.map((g) => when(g.hour)))].slice(0, 6).join('; ')}${gaps.length > 6 ? '…' : ''}`"></p>
+            <p class="text-sm">Local vẫn còn log của các giờ này. Đẩy bù chép cả file của giờ đó lên S3, nên một phần log có thể trùng.</p>
+            <button type="button" class="btn" :disabled="busy || form.missing.length > 0" @click="backfill" x-text="busy === 'backfill' ? `Đang đẩy ${status.backfill.files} / ${status.backfill.total} file…` : 'Đẩy bù từ Local'"></button>
+          </div>
+        </template>
+        <label class="block">Tên
+          <input class="field mt-1" data-field="name" x-model.trim="form.name" :required="panel.isNew" maxlength="64" :placeholder="form.id || 'SIEM trụ sở chính'">
+        </label>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <template x-for="f in types[form.type].fields.filter((f) => !f.advanced && (!f.when || f.when(form.settings)))" :key="form.type + f.key">
+            <label :class="f.check ? 'flex gap-2 items-center' : 'block'" :data-field="f.key">
+              <template x-if="f.check"><input type="checkbox" x-model="form.settings[f.key]"></template>
+              <span x-text="f.label"></span>
+              <template x-if="f.options">
+                <select class="field mt-1" x-model="form.settings[f.key]">
+                  <template x-for="(label, value) in f.options" :key="value"><option :value="value" :selected="value === form.settings[f.key]" x-text="label"></option></template>
+                </select>
+              </template>
+              <template x-if="f.number"><input class="field mt-1" type="number" x-model.number="form.settings[f.key]"></template>
+              <template x-if="f.scale"><input class="field mt-1" type="number" min="1" :value="scaled(form.settings[f.key], f.scale)" @change="form.settings[f.key] = unscaled($event.target.value, f.scale)"></template>
+              <template x-if="f.list"><input class="field mt-1" :placeholder="f.placeholder" :value="form.settings[f.key].join(', ')" @input="form.settings[f.key] = $event.target.value.split(',').map((v) => v.trim()).filter(Boolean)"></template>
+              <template x-if="!f.check && !f.options && !f.number && !f.scale && !f.list"><input class="field mt-1" :type="f.secret ? 'password' : 'text'" :list="f.suggest || false" :placeholder="f.placeholder || ''" autocomplete="new-password" x-model="form.settings[f.key]"></template>
+            </label>
+          </template>
+        </div>
+
+        <fieldset x-show="form.type === 'http'" class="space-y-2">
+          <legend>Header</legend>
+          <template x-for="(h, i) in form.headerRows" :key="i">
+            <div class="flex gap-2">
+              <input class="field" aria-label="Tên header" placeholder="Authorization" x-model="h.name">
+              <input class="field" aria-label="Giá trị header" type="password" autocomplete="new-password" x-model="h.value">
+              <button type="button" class="btn" @click="form.headerRows.splice(i, 1)">Xoá</button>
+            </div>
+          </template>
+          <button type="button" class="btn text-sm" @click="form.headerRows.push({ name: '', value: '' })">Thêm header</button>
+        </fieldset>
+
+        <div class="space-y-3">
+          <label class="block">Nhận log từ
+            <select class="field mt-1" x-model="form.pick"><template x-for="(label, key) in picks" :key="key"><option :value="key" :selected="key === form.pick" x-text="label"></option></template></select>
+          </label>
+          <fieldset class="space-y-2 pl-1" data-field="sources" x-show="form.pick === 'custom'">
+            <legend class="hint">Chọn ít nhất một nguồn. Nguồn thêm sau này không tự được chọn.</legend>
+            <template x-for="s in pickable" :key="s.id"><label class="flex gap-2 items-center"><input type="checkbox" :value="s.id" x-model="form.sources"> <span x-text="s.name || s.id"></span></label></template>
+            <p x-show="!pickable.length">Chưa có nguồn nào.</p>
+          </fieldset>
+        </div>
+        <template x-if="!panel.isNew && feeding.length">
+          <section class="panel">
+            <h3>Theo từng nguồn</h3>
+            <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm mt-1">
+              <thead><tr><th>Nguồn</th><th>Log đã đưa vào hàng chờ</th><th>Log gần nhất</th></tr></thead>
+              <tbody><template x-for="s in feeding" :key="s.id"><tr><td class="font-semibold" x-text="s.name || s.id"></td><td x-text="count(sourceLive(s.id)?.total)"></td><td x-text="when(sourceLive(s.id)?.last_at)"></td></tr></template></tbody>
+            </table></div>
+            <p class="hint mt-2" x-show="form.type === 'aws_s3'">Mỗi nguồn có thư mục riêng trên S3: source=&lt;tên nguồn&gt;.</p>
+          </section>
+        </template>
+
+        <details class="panel"><summary>Nâng cao</summary>
+          <div class="mt-3 space-y-4">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <template x-for="f in types[form.type].fields.filter((f) => f.advanced && (!f.when || f.when(form.settings)))" :key="form.type + f.key">
+            <label :class="f.check ? 'flex gap-2 items-center' : 'block'" :data-field="f.key">
+              <template x-if="f.check"><input type="checkbox" x-model="form.settings[f.key]"></template>
+              <span x-text="f.label"></span>
+              <template x-if="f.options">
+                <select class="field mt-1" x-model="form.settings[f.key]">
+                  <template x-for="(label, value) in f.options" :key="value"><option :value="value" :selected="value === form.settings[f.key]" x-text="label"></option></template>
+                </select>
+              </template>
+              <template x-if="f.number"><input class="field mt-1" type="number" x-model.number="form.settings[f.key]"></template>
+              <template x-if="f.scale"><input class="field mt-1" type="number" min="1" :value="scaled(form.settings[f.key], f.scale)" @change="form.settings[f.key] = unscaled($event.target.value, f.scale)"></template>
+              <template x-if="f.list"><input class="field mt-1" :placeholder="f.placeholder" :value="form.settings[f.key].join(', ')" @input="form.settings[f.key] = $event.target.value.split(',').map((v) => v.trim()).filter(Boolean)"></template>
+              <template x-if="!f.check && !f.options && !f.number && !f.scale && !f.list"><input class="field mt-1" :type="f.secret ? 'password' : 'text'" :list="f.suggest || false" :placeholder="f.placeholder || ''" autocomplete="new-password" x-model="form.settings[f.key]"></template>
+            </label>
+          </template>
+        </div>
+          <label class="flex gap-2 items-center" x-show="form.type !== 'syslog'"><input type="checkbox" x-model="form.drop_message"> Bỏ log Firewall gốc, chỉ gửi bản đã parse</label>
+          <label class="block" x-show="form.type === 'aws_s3'">Role
+            <select class="field mt-1" x-model="form.role"><option value="primary" :disabled="primaryTaken">primary: nơi lưu chính</option><option value="secondary">secondary: bản sao</option></select>
+          </label>
+          <div class="grid sm:grid-cols-2 gap-4" data-field="buffer">
+            <template x-for="(label, stream) in { firewall: 'Buffer Firewall (GB)', central: 'Buffer Central (GB)' }" :key="stream">
+              <label class="block"><span x-text="label"></span>
+                <input class="field mt-1" type="number" min="0.25" step="any" :value="scaled(form.buffer.max_size_bytes[stream], GIB)" @change="form.buffer.max_size_bytes[stream] = bufferBytes($event.target.value)"></label>
+            </template>
+          </div>
+          <p class="hint" x-text="form.role === 'primary' ? 'Khi buffer đầy vì S3 lỗi quá lâu: nếu Local Storage đang lưu log đó thì S3 thiếu log và đẩy bù được sau; nếu không, Vector ngừng nhận log mới cho tới khi gửi được.' : 'Khi buffer của đích này đầy, log mới gửi tới đây bị bỏ. S3 và Local không bị ảnh hưởng.'"></p>
+          </div>
+        </details>
+        <p class="hint" x-show="!panel.isNew">Nếu đích đang lỗi, đừng khởi động lại Vector ngay sau khi lưu: log còn trong buffer cũ sẽ không được gửi nữa.</p>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-main" :disabled="busy" x-text="busy === 'save' ? 'Đang lưu…' : 'Lưu'"></button>
+          <button type="button" class="btn" x-show="!panel.isNew && !form.missing.length" :disabled="busy" @click="testDestination" x-text="busy === 'test' ? 'Đang test…' : 'Test bản đã lưu'"></button>
+          <button type="button" class="btn btn-bad sm:ml-auto" x-show="!panel.isNew" :disabled="busy" @click="deleteDestination">Xoá</button>
+        </div>
+      </form>
+      </template>
+      </fieldset>
+    </div>
+  </dialog>
+</div>
+</template>
+</body>
+</html>

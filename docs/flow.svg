@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 690" role="img" aria-labelledby="title">
+<title id="title">Flow hoạt động của Sophos Log Collector</title>
+<style>
+text { font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #14231f; }
+.t { font-size: 15px; font-weight: 600; text-anchor: middle; } .s { font-size: 13px; fill: #52655f; text-anchor: middle; } .h { font-size: 16px; font-weight: 600; fill: #0b6660; }
+.b { fill: #fff; stroke: #9bb0a9; } .g { fill: #eef2f1; stroke: #0b6660; stroke-width: 1.5; }
+.log { fill: none; stroke: #0b6660; stroke-width: 2; } .ctl { fill: none; stroke: #8a5a00; stroke-width: 1.5; stroke-dasharray: 5 4; }
+</style>
+<rect width="1240" height="690" rx="12" fill="#fff"/>
+<defs>
+<marker id="log" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#0b6660"/></marker>
+<marker id="ctl" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8a5a00"/></marker>
+</defs>
+<rect width="1240" height="690" fill="#fff"/>
+<rect class="g" x="400" y="50" width="400" height="260" rx="10"/><text class="h" x="420" y="77">Vector 0.64</text>
+<rect class="g" x="400" y="430" width="400" height="230" rx="10"/><text class="h" x="420" y="457">web-collector</text>
+<rect class="b" x="30" y="110" width="200" height="80" rx="6"/>
+<text class="t" x="130.0" y="155.0">Sophos Firewall</text>
+<rect class="b" x="30" y="460" width="200" height="80" rx="6"/>
+<text class="t" x="130.0" y="505.0">Sophos Central</text>
+<rect class="b" x="30" y="565" width="200" height="70" rx="6"/>
+<text class="t" x="130.0" y="605.0">Quản trị viên</text>
+<rect class="b" x="420" y="110" width="150" height="80" rx="6"/>
+<text class="t" x="495.0" y="146.0">fw_parse</text>
+<text class="s" x="495.0" y="164.0">chặn lạ, tách trường</text>
+<rect class="b" x="420" y="210" width="150" height="80" rx="6"/>
+<text class="t" x="495.0" y="246.0">central_tag</text>
+<text class="s" x="495.0" y="264.0">gắn thời điểm nhận</text>
+<rect class="b" x="635" y="98" width="145" height="54" rx="6"/>
+<text class="t" x="707.5" y="121.0">Buffer S3</text>
+<text class="s" x="707.5" y="139.0">đầy thì bỏ log mới</text>
+<rect class="b" x="635" y="168" width="145" height="54" rx="6"/>
+<text class="t" x="707.5" y="191.0">Buffer Local</text>
+<text class="s" x="707.5" y="209.0">đầy thì chặn</text>
+<rect class="b" x="635" y="238" width="145" height="54" rx="6"/>
+<text class="t" x="707.5" y="261.0">Buffer đích phụ</text>
+<text class="s" x="707.5" y="279.0">đầy thì bỏ log mới</text>
+<rect class="b" x="960" y="98" width="230" height="54" rx="6"/>
+<text class="t" x="1075.0" y="121.0">Amazon S3</text>
+<text class="s" x="1075.0" y="139.0">lưu dài hạn, gzip NDJSON</text>
+<rect class="b" x="960" y="168" width="230" height="54" rx="6"/>
+<text class="t" x="1075.0" y="191.0">Đĩa local</text>
+<text class="s" x="1075.0" y="209.0">mỗi giờ một file, mặc định 14 ngày</text>
+<rect class="b" x="960" y="238" width="230" height="54" rx="6"/>
+<text class="t" x="1075.0" y="261.0">Đích phụ (tuỳ chọn)</text>
+<text class="s" x="1075.0" y="279.0">Splunk, Elastic, Syslog, HTTP</text>
+<rect class="b" x="420" y="470" width="170" height="60" rx="6"/>
+<text class="t" x="505.0" y="496.0">Central worker</text>
+<text class="s" x="505.0" y="514.0">giữ cursor</text>
+<rect class="b" x="610" y="470" width="170" height="60" rx="6"/>
+<text class="t" x="695.0" y="496.0">Config renderer</text>
+<text class="s" x="695.0" y="514.0">từ state.json</text>
+<rect class="b" x="420" y="570" width="170" height="60" rx="6"/>
+<text class="t" x="505.0" y="596.0">Web UI + API</text>
+<text class="s" x="505.0" y="614.0">cấu hình, Dashboard</text>
+<rect class="b" x="610" y="570" width="170" height="60" rx="6"/>
+<text class="t" x="695.0" y="596.0">Retention worker</text>
+<text class="s" x="695.0" y="614.0">dọn file, canh đĩa</text>
+<rect class="b" x="960" y="430" width="230" height="54" rx="6"/>
+<text class="t" x="1075.0" y="453.0">docker-proxy (tuỳ chọn)</text>
+<text class="s" x="1075.0" y="471.0">đọc trạng thái, log container</text>
+<rect class="b" x="960" y="504" width="230" height="54" rx="6"/>
+<text class="t" x="1075.0" y="527.0">Webhook (tuỳ chọn)</text>
+<text class="s" x="1075.0" y="545.0">hệ thống nhận cảnh báo</text>
+<path class="ctl" d="M800 457 H956" marker-end="url(#ctl)"/>
+<path class="ctl" d="M800 531 H956" marker-end="url(#ctl)"/>
+<text class="s" x="878" y="447" style="text-anchor:middle">CPU, RAM</text>
+<text class="s" x="878" y="521" style="text-anchor:middle">cảnh báo</text>
+<path class="log" d="M230 150 H416" marker-end="url(#log)"/>
+<text class="s" x="315" y="140" style="text-anchor:middle">syslog 514, TLS 6514</text>
+<path class="log" d="M230 500 H416" marker-end="url(#log)"/>
+<text class="s" x="315" y="490" style="text-anchor:middle">Sophos API, mỗi 60 giây</text>
+<path class="log" d="M555 470 V294" marker-end="url(#log)"/>
+<text class="s" x="545" y="375" style="text-anchor:end">POST /ingest</text>
+<path class="log" d="M570 150 H602"/>
+<path class="log" d="M570 250 H602"/>
+<path class="log" d="M602 125 V265"/>
+<path class="log" d="M602 125 H631" marker-end="url(#log)"/>
+<path class="log" d="M780 125 H956" marker-end="url(#log)"/>
+<path class="log" d="M602 195 H631" marker-end="url(#log)"/>
+<path class="log" d="M780 195 H956" marker-end="url(#log)"/>
+<path class="log" d="M602 265 H631" marker-end="url(#log)"/>
+<path class="log" d="M780 265 H956" marker-end="url(#log)"/>
+<path class="ctl" d="M665 470 V314" marker-end="url(#ctl)"/>
+<text class="s" x="655" y="375" style="text-anchor:end">vector.yaml</text>
+<path class="ctl" d="M755 310 V426" marker-end="url(#ctl)"/>
+<text class="s" x="765" y="375" style="text-anchor:start">health, metrics</text>
+<path class="ctl" d="M230 600 H416" marker-end="url(#ctl)"/>
+<text class="s" x="315" y="590" style="text-anchor:middle">HTTPS 443</text>
+<path class="ctl" d="M590 600 H600 V500 H606" marker-end="url(#ctl)"/>
+<path class="ctl" d="M780 600 H1215 V195 H1194" marker-end="url(#ctl)"/>
+<text class="s" x="990" y="590" style="text-anchor:middle">xoá file quá hạn hoặc khi đĩa sắp đầy</text>
+<path class="log" d="M880 645 H930" marker-end="url(#log)"/>
+<text class="s" x="940" y="650" style="text-anchor:start">đường đi của log</text>
+<path class="ctl" d="M1070 645 H1120" marker-end="url(#ctl)"/>
+<text class="s" x="1130" y="650" style="text-anchor:start">điều khiển</text>
+</svg>
