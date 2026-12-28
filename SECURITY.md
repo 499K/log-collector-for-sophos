@@ -44,7 +44,7 @@ Chỉ phiên bản mới nhất nhận bản vá. Lỗ hổng của Vector hoặ
 4. Thay app và theo dõi 2 phút. App mới lỗi thì script tự khôi phục image trước đó.
 5. Quét lại và ghi báo cáo vào `security-reports/`: `summary.md` so sánh trước và sau, `sbom.cdx.json` liệt kê mọi thành phần.
 
-Dùng `--scan` để chỉ quét. Script không vá Vector và docker-proxy, hai image này được cập nhật theo bản phát hành mới của app.
+Dùng `--scan` để chỉ quét. Script chỉ cập nhật image của app. Image Vector và docker-proxy được ghim phiên bản và cập nhật theo bản phát hành mới, nên hãy theo dõi và cài các bản mới.
 
 **Các bản đã phát hành**
 
@@ -52,14 +52,4 @@ Dùng `--scan` để chỉ quét. Script không vá Vector và docker-proxy, hai
 |---|---|---|---|
 | 0.8.2 | 2026-12-28 | Vector 0.64.0, Python 3.14.11, Debian 13 | Cập nhật mọi gói Debian trong image của app lúc build, gỡ `pip` khỏi image chạy |
 
-Kết quả quét bản 0.8.2 bằng Trivy 0.77.0 ngày 2026-12-28, không có mục CRITICAL nào:
-
-| Image | HIGH | MEDIUM | LOW | Chưa xếp mức | Đã có bản vá |
-|---|---|---|---|---|---|
-| App | 53 | 83 | 68 | 29 | 0 |
-| Vector | 59 | 97 | 83 | 29 | 21, đều là gói Debian |
-| docker-proxy (tuỳ chọn) | 10 | 2 | 0 | 0 | 12, đều ở thư viện chuẩn của Go |
-
-Một CVE được đếm lại ở mỗi gói bị ảnh hưởng. Thư viện Python của app không có CVE nào được ghi nhận. Với image Vector, Trivy chỉ đọc được gói Debian, không đọc được thư viện bên trong Vector.
-
-Trang **Nhật ký** cho biết phiên bản đang chạy. Mỗi bản phát hành sau sẽ thêm một dòng vào bảng trên.
+Trang **Nhật ký** cho biết phiên bản đang chạy. Mỗi bản phát hành sau sẽ thêm một dòng vào bảng này.
