@@ -100,7 +100,7 @@ docker compose up -d web-collector
 - [Chuẩn bị Amazon S3](docs/aws-s3.md): tạo bucket, cấp quyền, đổi key
 - [Proposal](docs/proposal.md): nhu cầu, giải pháp, tính năng và các bước triển khai
 
-Tìm thấy lỗ hổng bảo mật thì báo riêng theo [SECURITY.md](SECURITY.md), đừng mở issue công khai. Muốn sửa code thì xem [CONTRIBUTING.md](CONTRIBUTING.md).
+Tìm thấy lỗ hổng bảo mật thì báo riêng theo [SECURITY.md](SECURITY.md), đừng mở issue công khai.
 
 ## License
 

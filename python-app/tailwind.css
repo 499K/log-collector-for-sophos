@@ -1,4 +1,4 @@
-/* Build: xem CONTRIBUTING.md. */
+/* Build: npx @tailwindcss/cli@4.3.5 -i tailwind.css -o static/app.css --minify */
 @import "tailwindcss" source(none);
 @source "./static/index.html";
 @source "./static/app.js";

@@ -1,4 +1,4 @@
-# Thư viện app dùng trực tiếp. Sửa file này rồi tạo lại requirements.txt theo CONTRIBUTING.md.
+# Thư viện app dùng trực tiếp. Sửa file này rồi tạo lại requirements.txt bằng lệnh ghi ở đầu file đó.
 boto3==1.45.8
 botocore==1.45.8
 cryptography==51.0.1
