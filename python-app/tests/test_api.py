@@ -215,7 +215,7 @@ def test_backup_and_restore(admin, s3_result):
     assert totals["src:hn"] == (7, 0, 0) and totals["raw:hn"] == (700, 0, 1)
     assert history.incidents(0, 1e10)[0]["ended"] and history.gap_results(0, 9000) == [("s3-main", "firewall", 7200, "backfilled")]
     history.load({"counts": [["src:hn", minute, 9, 0, 0]], "created_at": 0})
-    assert history.hourly(minute - 3600, minute + 60)[-1][2] == 9, "file backup của bản cũ chỉ có số theo phút"
+    assert {r[0]: r[2] for r in history.hourly(minute - 3600, minute + 60)}["src:hn"] == 9, "file backup của bản cũ chỉ có số theo phút"
     old = json.loads((admin.root / "DATA_DIR" / "state-before-restore.json").read_text())
     assert [d["id"] for d in old["destinations"]] == ["newer"]
 
