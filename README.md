@@ -47,7 +47,9 @@ sudo ./setup.sh
 docker compose up -d --build
 ```
 
-`setup.sh` hỏi tên DNS của máy chủ, và có theo dõi container hay không.
+`setup.sh` hỏi tên DNS của máy chủ, hệ điều hành trong container, và có theo dõi container hay không.
+
+**Hệ điều hành trong container:** mặc định là Alpine. Muốn dùng Debian thì nhập `debian` khi `setup.sh` hỏi. Red Hat UBI 9 là lựa chọn on-demand: chưa có trong repo, chỉ làm khi có yêu cầu.
 
 ## Bắt đầu sử dụng
 
@@ -73,6 +75,8 @@ git pull
 sudo ./setup.sh
 docker compose up -d --build
 ```
+
+Từ bản 0.8.3, container mặc định dùng Alpine. Nâng cấp từ bản 0.8.2 thì chuyển từ Debian sang Alpine, dữ liệu và cấu hình giữ nguyên. Muốn ở lại Debian thì nhập `debian` khi `setup.sh` hỏi.
 
 **Vá bảo mật:** `sudo ./security_patch.sh`
 

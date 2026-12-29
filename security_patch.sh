@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vá bảo mật cho container web-collector: Debian, Python và thư viện. Không đụng tới Vector, nên log Firewall không bị gián đoạn.
+# Vá bảo mật cho container web-collector: gói Alpine hoặc Debian, Python và thư viện. Không đụng tới Vector, nên log Firewall không bị gián đoạn.
 #   sudo ./security_patch.sh                  menu
 #   sudo ./security_patch.sh --patch          quét, build, test, thay app, theo dõi, quét lại. Lỗi thì tự quay về bản cũ
 #   sudo ./security_patch.sh --scan           chỉ quét
@@ -29,6 +29,13 @@ fi
 
 # Chỉ dùng cấu hình của thư mục này: biến còn sót trong shell có thể trỏ sang bản cài khác trên cùng máy.
 while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep '^COMPOSE_')
+unset BASE_OS
+base_os="$(sed -n 's/^BASE_OS=//p' .env 2>/dev/null | tail -n 1)"
+case "${base_os:-alpine}" in
+  alpine) python_image=python:3.14-alpine3.25 ;;
+  debian) python_image=python:3.14-slim-trixie ;;
+  *) echo "BASE_OS trong .env chỉ nhận alpine hoặc debian, không phải: $base_os" >&2; exit 1 ;;
+esac
 umask 077
 mkdir -p security-reports security-snapshots
 exec 9>security-reports/.lock
@@ -302,8 +309,8 @@ patch() {
   scan_ports before || say "CẢNH BÁO: Nuclei không quét xong"
 
   say "Chọn Python và thư viện mới"
-  run docker pull -q python:3.14-slim-trixie || die "không tải được image Python"
-  base="$(docker inspect -f '{{index .RepoDigests 0}}' python:3.14-slim-trixie)"
+  run docker pull -q "$python_image" || die "không tải được image Python"
+  base="$(docker inspect -f '{{index .RepoDigests 0}}' "$python_image")"
   mkdir "$tmp/context" && cp -a python-app/. "$tmp/context/"
   newer_libraries "$base" || die "không chọn được bộ thư viện mới"
   cp "$tmp/context/requirements.txt" "$out/requirements.txt"
@@ -314,7 +321,8 @@ patch() {
       -t "$repo:${target#*:}-$id" "$tmp/context" || die "build lỗi"
   done
   say "Chạy unit test trong image mới"
-  run docker run --rm --network none "${LIMIT[@]}" --tmpfs /tmp -v "$PWD/python-app:/src/python-app:ro" -v "$PWD/setup.sh:/src/setup.sh:ro" "$repo:test-$id" || die "unit test không đạt"
+  # Không có mạng thì Alpine vẫn đợi DNS hết giờ, 10 giây mỗi tên, nên rút ngắn.
+  run docker run --rm --network none --dns-opt timeout:1 --dns-opt attempts:1 "${LIMIT[@]}" --tmpfs /tmp -v "$PWD/python-app:/src/python-app:ro" -v "$PWD/setup.sh:/src/setup.sh:ro" "$repo:test-$id" || die "unit test không đạt"
 
   say "Thay app. UI dừng vài giây, Vector vẫn nhận log"
   docker tag "$(docker inspect -f '{{.Image}}' "$app")" "$repo:before-$id" || die "không giữ được image cũ"

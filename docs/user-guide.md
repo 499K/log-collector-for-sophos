@@ -113,7 +113,7 @@ Lấy số GB log thô mỗi ngày × số ngày lưu ÷ tỷ lệ nén × 1,3. 
 | `id.sophos.com`, `api.central.sophos.com`, `api-*.central.sophos.com` | Sophos Central |
 | `api.taegis.sophos.com` | Detection và Case |
 | `s3.<region>.amazonaws.com`, `<bucket>.s3.<region>.amazonaws.com` | Amazon S3 |
-| Docker Hub, PyPI, kho gói Debian | Lúc cài đặt, cập nhật và vá bảo mật |
+| Docker Hub, PyPI, kho gói Alpine hoặc Debian | Lúc cài đặt, cập nhật và vá bảo mật |
 | GitHub và máy chủ dữ liệu của Trivy | `security_patch.sh` |
 
 Kiểm tra cổng còn trống trước khi cài:
@@ -188,15 +188,17 @@ Thay `/data/sophos-logs` bằng đường dẫn tuyệt đối của bạn. `set
 sudo ./setup.sh
 ```
 
-Script hỏi hai câu:
+Script hỏi ba câu:
 
 1. **Tên DNS của máy chủ này.** Tên này nằm trong certificate. Nhập tên mà trình duyệt và Firewall dùng để gọi tới, ví dụ `collector.example.com`.
-2. **Theo dõi container và xem nhật ký trên UI?** Chọn `y` nếu muốn xem trạng thái container và trang Nhật ký trên giao diện. Khi đó có thêm container `docker-proxy` được đọc Docker socket. Bỏ qua thì vẫn bật được sau.
+2. **Hệ điều hành trong container.** Nhấn Enter để dùng Alpine, hoặc nhập `debian`. Alpine nhẹ và ít gói hơn. Tính năng của hai bản giống nhau, và đổi lại được sau.
+3. **Theo dõi container và xem nhật ký trên UI?** Chọn `y` nếu muốn xem trạng thái container và trang Nhật ký trên giao diện. Khi đó có thêm container `docker-proxy` được đọc Docker socket. Bỏ qua thì vẫn bật được sau.
 
 Ví dụ kết quả, đã bỏ các dòng tiến trình của openssl:
 
 ```text
 Tên DNS của máy chủ này [collector.example.com]: collector.example.com
+Hệ điều hành trong container, alpine hoặc debian [alpine]: 
 Theo dõi container và xem nhật ký trên UI? Cần thêm một container được đọc Docker socket [y/N]: y
 Certificate request self-signature ok
 subject=CN = collector.example.com
@@ -873,7 +875,7 @@ aws s3 cp /srv/sophos-logs/central/central-hq/central_event/central-2026-12-28-0
 
 ### Vá bảo mật
 
-`security_patch.sh` vá container `web-collector`: gói Debian, Python và thư viện. Vector không khởi động lại, nên log Firewall không bị gián đoạn. Giao diện và việc kéo log Central dừng vài giây.
+`security_patch.sh` vá container `web-collector`: gói Alpine hoặc Debian, Python và thư viện. Vector không khởi động lại, nên log Firewall không bị gián đoạn. Giao diện và việc kéo log Central dừng vài giây.
 
 ```bash
 sudo ./security_patch.sh --scan
@@ -903,6 +905,8 @@ docker compose up -d --build
 ```
 
 Chạy lại `setup.sh` không ghi đè cấu hình hay certificate đang có. Nếu bản mới đổi cấu hình container của Vector thì Vector khởi động lại, và log UDP tới trong vài giây đó bị mất.
+
+**Nâng cấp từ bản 0.8.2:** container chuyển từ Debian sang Alpine. Cấu hình, tài khoản, log và hàng chờ giữ nguyên. Vector khởi động lại một lần. Muốn ở lại Debian thì nhập `debian` khi `setup.sh` hỏi. Nếu chạy `setup.sh` không qua terminal, hãy thêm dòng `BASE_OS=debian` vào `.env` trước.
 
 Kiểm tra bằng `docker compose ps`, đăng nhập, và xem mỗi nguồn có log mới. Trang **Nhật ký** cho biết phiên bản đang chạy.
 
@@ -1110,6 +1114,7 @@ Sửa xong thì chạy `docker compose up -d`. Riêng các biến ghi chú bên 
 | `ADMIN_TOKEN` | Tạo Admin đầu tiên và cứu tài khoản | `setup.sh` sinh ra |
 | `SESSION_SECRET` | Ký phiên đăng nhập. Đổi thì mọi người phải đăng nhập lại | `setup.sh` sinh ra |
 | `LOCAL_LOG_DIR` | Thư mục log. Cần chạy `setup.sh` | `/srv/sophos-logs` |
+| `BASE_OS` | Hệ điều hành trong container, `alpine` hoặc `debian`. Đổi thì chạy `docker compose up -d --build`, Vector sẽ khởi động lại | `setup.sh` hỏi |
 | `VECTOR_MEM_LIMIT` | RAM tối đa của Vector | `2g` |
 | `VECTOR_LOG` | Mức log của Vector | `info` |
 | `COMPOSE_PROFILES` | `containers` để bật theo dõi container. Cần chạy `setup.sh` | `setup.sh` hỏi |

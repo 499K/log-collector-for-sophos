@@ -1,5 +1,6 @@
 """Chạy đoạn VRL thật trên Vector đã ghim. Bỏ qua nếu máy không có Docker."""
 import json
+import os
 import re
 import shlex
 import shutil
@@ -23,14 +24,16 @@ SAMPLES = [
 ]
 FRAMES = ["%s", "<30>%s", "<30>Dec 25 05:00:00 fw1 %s", "<30>1 2026-12-25T05:00:00Z fw1 - - - - %s", "<30>%s\r"]
 
-
 pytestmark = pytest.mark.skipif(not shutil.which("docker"), reason="cần Docker để chạy Vector")
+
+
+def vector_image():
+    compose = (Path(__file__).parents[2] / "docker-compose.yml").read_text()
+    return re.search(r"timberio/vector:\S+", compose)[0].replace("${BASE_OS:-alpine}", os.environ.get("BASE_OS", "alpine"))
 
 
 def run_vector(tmp_path, state, lines):
     """Chạy các transform thật của Firewall. Mỗi dòng vào là "<IP>~<log>"; trả về (log được nhận, mẫu bị chặn)."""
-    compose = (Path(__file__).parents[2] / "docker-compose.yml").read_text()
-    image = re.search(r"timberio/vector:\S+", compose)[0]
     real = build(state)["transforms"]
     transforms = {n: real[n] for n in ("fw_id", "fw_gate", "fw_parse", "fw_sample")}
     transforms["fw_id"] = {**transforms["fw_id"], "inputs": ["ip"]}
@@ -43,7 +46,7 @@ def run_vector(tmp_path, state, lines):
         "sinks": {"out": {"type": "console", "inputs": ["fw_parse", "fw_sample"], "encoding": {"codec": "json"}}},
     }))
     run = subprocess.run(
-        ["docker", "run", "--rm", "-i", "-v", f"{tmp_path}:/c:ro", image, "-q", "-c", "/c/vector.yaml"],
+        ["docker", "run", "--rm", "-i", "-v", f"{tmp_path}:/c:ro", vector_image(), "-q", "-c", "/c/vector.yaml"],
         input=("\n".join(lines) + "\n").encode(), capture_output=True, timeout=120, check=True,
     )
     events = [json.loads(line) for line in run.stdout.splitlines()]
@@ -93,7 +96,6 @@ def test_only_allowed_devices_pass(tmp_path):
 
 
 def test_central_types_are_checked_before_they_reach_a_path(tmp_path):
-    image = re.search(r"timberio/vector:\S+", (Path(__file__).parents[2] / "docker-compose.yml").read_text())[0]
     (tmp_path / "vector.yaml").write_text(yaml.safe_dump({
         "data_dir": "/tmp",
         "sources": {"in": {"type": "stdin", "decoding": {"codec": "json"}}},
@@ -102,7 +104,7 @@ def test_central_types_are_checked_before_they_reach_a_path(tmp_path):
     }))
     lines = [{"sophos_source": "central_case", "collector_source": "hq"}, {"sophos_source": "../x", "collector_source": "../y"}, {"id": 1}]
     run = subprocess.run(
-        ["docker", "run", "--rm", "-i", "-v", f"{tmp_path}:/c:ro", image, "-q", "-c", "/c/vector.yaml"],
+        ["docker", "run", "--rm", "-i", "-v", f"{tmp_path}:/c:ro", vector_image(), "-q", "-c", "/c/vector.yaml"],
         input="".join(json.dumps(line) + "\n" for line in lines).encode(), capture_output=True, timeout=120, check=True,
     )
     out = [json.loads(line) for line in run.stdout.splitlines()]

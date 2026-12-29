@@ -5,7 +5,7 @@ x-logging: &logging
 
 services:
   vector:
-    image: timberio/vector:0.64.0-debian
+    image: timberio/vector:0.64.0-${BASE_OS:-alpine}
     command: ["--config", "/etc/vector/vector.yaml", "--watch-config"]
     restart: unless-stopped
     logging: *logging
@@ -34,6 +34,8 @@ services:
     build:
       context: ./python-app
       target: runtime
+      args:
+        BASE_OS: ${BASE_OS:-alpine}
     init: true
     restart: unless-stopped
     logging: *logging

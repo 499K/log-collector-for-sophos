@@ -40,7 +40,7 @@ Chỉ phiên bản mới nhất nhận bản vá. Lỗ hổng của Vector hoặ
 
 1. Tải Trivy, Nuclei và dữ liệu CVE mới, rồi quét app đang chạy. Công cụ do script tải về được xoá khi chạy xong.
 2. Chọn bản vá Python 3.14 và thư viện mới trong cùng nhánh phiên bản. Thư viện phát hành chưa đủ 7 ngày thì chưa dùng, trừ khi nó vá CVE mức HIGH hoặc CRITICAL.
-3. Build image mới, cập nhật các gói Debian, rồi chạy unit test. App cũ vẫn chạy trong lúc này.
+3. Build image mới, cập nhật các gói Alpine hoặc Debian, rồi chạy unit test. App cũ vẫn chạy trong lúc này.
 4. Thay app và theo dõi 2 phút. App mới lỗi thì script tự khôi phục image trước đó.
 5. Quét lại và ghi báo cáo vào `security-reports/`: `summary.md` so sánh trước và sau, `sbom.cdx.json` liệt kê mọi thành phần.
 
@@ -50,6 +50,7 @@ Dùng `--scan` để chỉ quét. Script chỉ cập nhật image của app. Ima
 
 | Phiên bản | Ngày | Thành phần | Bản vá |
 |---|---|---|---|
+| 0.8.3 | 2026-12-29 | Vector 0.64.0, Python 3.14.11, Alpine 3.25 (mặc định) hoặc Debian 13 | Chuyển image mặc định sang Alpine, có ít gói hệ điều hành hơn |
 | 0.8.2 | 2026-12-28 | Vector 0.64.0, Python 3.14.11, Debian 13 | Cập nhật mọi gói Debian trong image của app lúc build, gỡ `pip` khỏi image chạy |
 
 Trang **Nhật ký** cho biết phiên bản đang chạy. Mỗi bản phát hành sau sẽ thêm một dòng vào bảng này.

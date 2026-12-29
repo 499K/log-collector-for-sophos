@@ -38,6 +38,23 @@ if ! grep -q '^COLLECTOR_FQDN=.' .env; then
   fi
 fi
 
+base_os="$(sed -n 's/^BASE_OS=//p' .env | tail -n 1)"
+if [[ -z "$base_os" ]]; then
+  base_os=alpine
+  if [[ -t 0 ]]; then
+    read -rp "Hệ điều hành trong container, alpine hoặc debian [alpine]: " answer
+    base_os="${answer:-alpine}"
+  fi
+fi
+if [[ ! "$base_os" =~ ^(alpine|debian)$ ]]; then
+  echo "BASE_OS chỉ nhận alpine hoặc debian, không phải: $base_os" >&2
+  exit 1
+fi
+if ! grep -q '^BASE_OS=.' .env; then
+  sed -i '/^BASE_OS=/d' .env
+  printf '\nBASE_OS=%s\n' "$base_os" >> .env
+fi
+
 # Trong LXC, app cần thêm vài mount mới đọc được CPU, RAM của máy chủ này thay vì của máy vật lý.
 if ! grep -q '^COMPOSE_FILE=' .env && [[ -f /sys/fs/cgroup/cpu.stat ]] && grep -q '^lxcfs /proc/meminfo ' /proc/mounts; then
   printf 'COMPOSE_FILE=docker-compose.yml:docker-compose.lxc.yml\n' >> .env

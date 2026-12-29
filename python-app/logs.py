@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Callable, Iterable
 
 import httpx
 
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 SERVICES = ("web-collector", "vector", "docker-proxy")
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 DEBUG_SECS = 3600
