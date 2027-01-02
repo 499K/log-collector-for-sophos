@@ -71,6 +71,18 @@ def test_days_follow_local_midnight(admin, clock):
     assert admin.get("/api/report?date=0001-01-01").status_code == 422
 
 
+def test_volume_marks_hours_without_data(admin, clock):
+    put(admin.ctx, "src:hn", "2026-12-24T05:00", 5)
+    put(admin.ctx, "src:dn", "2026-12-24T05:00", 2)
+    put(admin.ctx, "local_firewall", "2026-12-24T05:00", 7)
+    put(admin.ctx, "src:hn", "2026-12-25T00:00", 1)
+    clock("2026-12-25T09:30")
+    assert [n for _, n in get(admin, day="2026-12-24")["volume"]] == [None] * 5 + [7] + [0] * 18
+    assert [n for _, n in get(admin)["volume"]] == [1] + [0] * 9 + [None] * 14, "giờ chưa tới thì chưa có số liệu"
+    week = get(admin, "week")["volume"]
+    assert [n for _, n in week] == [None, None, None, 7, 1, None, None] and week[3][0] == at("2026-12-24T00:00")
+
+
 def test_period_before_data_has_no_verdict(admin, clock):
     clock("2026-12-25T09:00")
     admin.ctx.history.set("report_since", at("2026-12-25T08:00"))

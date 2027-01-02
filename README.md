@@ -66,7 +66,7 @@ Các bước chi tiết có hình nằm trong [Hướng dẫn sử dụng](docs/
 
 ## Vận hành
 
-**Backup:** bấm tên của bạn trên thanh trên cùng, đặt mật khẩu cho file, rồi bấm **Tải backup**. Chuyển sang máy khác thì dùng **Restore** với file này.
+**Backup:** mở **Cài đặt**, **Backup và Restore**, đặt mật khẩu cho file, rồi bấm **Tải backup**. Chuyển sang máy khác thì dùng **Restore** với file này.
 
 **Nâng cấp:** tải backup trước, rồi chạy trong thư mục cài đặt:
 

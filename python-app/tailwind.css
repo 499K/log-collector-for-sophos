@@ -43,6 +43,46 @@
   .field { @apply w-full rounded border border-line bg-surface px-2.5 py-1.5; }
   select.field { @apply py-[7px]; }
   .page { @apply w-full mx-auto pt-2 pb-8; }
+
+  /* Menu: dọc bên trái trên máy tính, dưới đáy trên điện thoại. Vạch sáng của mục đang mở là sợi cáp của sơ đồ. */
+  .shell { @apply min-h-dvh flex flex-col px-4 lg:px-8 pb-4 lg:pt-5; }
+  .brand { @apply flex items-center gap-3 mr-auto lg:mr-0 min-w-0; }
+  .brand svg { @apply w-8 lg:w-12 shrink-0; }
+  .brand h1 { @apply text-[.9375rem] sm:text-base font-semibold; }
+  .tabs { @apply flex; }
+  .tabs a { @apply relative flex flex-col items-center justify-center gap-1 text-xs lg:text-[.8125rem] text-muted hover:text-ink; }
+  .tabs svg { @apply size-6; }
+  .tabs a[aria-current] { @apply text-ink font-semibold; }
+  .tabs a[aria-current] svg { @apply text-accent; }
+  .tabs a[aria-current]::after { content: ""; @apply absolute rounded-full; box-shadow: 0 0 14px #2bd0e2aa; }
+  .health { @apply flex items-center gap-2 text-[.8125rem] text-muted whitespace-nowrap min-h-11; }
+  .health i { @apply size-2.5 rounded-full; background: #4ee6b8; box-shadow: 0 0 10px #4ee6b8; }
+  .health.warn { @apply text-warn; }
+  .health.warn i { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+  .health.bad { @apply text-bad; }
+  .health.bad i { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  .avatar { @apply grid place-items-center shrink-0 size-9 rounded-full border border-accent font-semibold text-sm; background: #0f4650; }
+  .avatar[aria-current] { box-shadow: 0 0 0 3px #2bd0e255; }
+  .subtabs { @apply flex gap-6 mt-2 border-b border-line overflow-x-auto; }
+  .subtabs a { @apply py-2.5 border-b-2 border-transparent text-muted hover:text-ink whitespace-nowrap; }
+  .subtabs a[aria-current] { @apply text-ink font-semibold border-accent; }
+  .toast { @apply fixed z-40 inset-x-4 mx-auto w-fit max-w-xl flex items-center gap-4 rounded-lg border px-4 py-2 shadow-lg print:hidden; bottom: calc(5rem + env(safe-area-inset-bottom)); }
+
+  .vitals { @apply grid grid-cols-2 sm:flex flex-wrap justify-between gap-x-8 gap-y-3 mt-3 pt-3 lg:px-8 border-t border-line; }
+  .vitals button { @apply text-left; }
+  .seg { @apply flex items-center rounded-lg border border-line bg-surface p-[3px]; }
+  .seg button { @apply grid place-items-center rounded px-3.5 min-h-8 max-lg:min-h-11 text-muted hover:text-ink; }
+  .seg button[aria-pressed="true"] { @apply text-ink font-semibold; background: #0f4650; }
+  .seg svg, .quiet svg { @apply size-5; }
+  .quiet { @apply flex items-center gap-1.5 min-h-8 max-lg:min-h-11 text-muted hover:text-ink; }
+  .verdict { @apply rounded-xl p-5 lg:px-7; background: radial-gradient(ellipse at 0 0, #0f4a53, #0c1e23 70%); }
+  .verdict h3 { @apply flex items-center gap-3 text-xl; }
+  .verdict h3 svg { @apply size-8 p-1 shrink-0 rounded-full; background: #4ee6b8; color: #04181c; stroke-width: 3; }
+  .verdict.warn h3 svg { background: var(--warn); }
+  .verdict.bad h3 svg { background: var(--bad); }
+  .level { @apply justify-self-start self-start rounded px-2 text-[.8125rem] leading-6; }
+  .ask { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface text-ink p-6; }
+  .ask::backdrop { background: rgb(0 0 0 / .6); }
   .panel { @apply border-t border-line pt-5; }
   .hint { @apply text-sm text-muted; }
   /* Giải thích chừa cột dấu ? để chạm được dấu của dòng dưới. Vùng chạm 44px cho ngón tay, dấu ? bên trong thì nhỏ và mờ. */
@@ -109,18 +149,37 @@
   .drawer { @apply m-0 ml-auto h-dvh max-h-none w-full max-w-2xl bg-surface text-ink border-l border-line p-0; }
   .drawer::backdrop { background: rgb(0 0 0 / .55); }
 }
-@media (min-width: 64rem) {
+@media screen and (min-width: 64rem) {
+  .shell { padding-left: calc(104px + 2rem); }
+  .bar { position: fixed; z-index: 20; inset: 0 auto 0 0; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.1rem 0; overflow-y: auto;
+    background: var(--bg); border-right: 1px solid var(--line); }
+  .tabs { flex-direction: column; align-self: stretch; }
+  .tabs a { padding: .7rem 0; }
+  .tabs a[aria-current]::after { right: 0; top: .5rem; bottom: .5rem; width: 3px; background: linear-gradient(#1fb6d8, #22d3ee 55%, #4ee6b8); }
+  .health { margin-top: auto; flex-direction: column; justify-content: end; gap: .4rem; }
+  .toast { bottom: 1.5rem; left: calc(104px + 2rem); right: 2rem; }
   /* Sơ đồ lấp hết cửa sổ: hai cột nguồn và đích ở sát mép, phần giữa giãn ra. */
-  .stage { grid-template-columns: clamp(17rem, 19vw, 28rem) 1fr clamp(18rem, 19vw, 28rem); flex: 1; min-height: 34rem; padding: 2.5rem 2rem;
+  .stage { grid-template-columns: 15.5rem 1fr 16rem; flex: 1; min-height: 30rem; padding: 2rem 1rem;
     background: radial-gradient(ellipse at 50% 50%, #0f4a53 0, #0c1e23 45%, var(--bg) 75%); }
-  .nodes { align-self: stretch; justify-content: space-evenly; padding-top: 2.5rem; }
-  .nodes h2 { position: absolute; top: 0; }
-  .hub [data-hub] { width: clamp(15rem, 17vw, 26rem); }
+  .nodes { align-self: stretch; justify-content: space-evenly; gap: 1rem; padding-top: 2.5rem; }
+  .nodes h2 { position: absolute; top: 0; font-size: 1rem; font-weight: 400; color: var(--muted); }
+  .hub [data-hub] { width: 11rem; }
   /* Nguồn: tên bên trái, đĩa bên phải để nối vào dây. */
   .sources .node { @apply flex-row-reverse text-right; }
   .sources .row { @apply flex-row-reverse; }
 }
-@media (max-width: 63.99rem) { .nodes { padding-left: 2.5rem; } }
+@media screen and (min-width: 85rem) {
+  .stage { grid-template-columns: clamp(20.5rem, 23vw, 28rem) 1fr clamp(18rem, 19vw, 28rem); padding: 2rem; }
+  .hub [data-hub] { width: clamp(15rem, 17vw, 26rem); }
+}
+@media (max-width: 63.99rem) {
+  .nodes { padding-left: 2.5rem; }
+  .shell { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: .9rem; height: 56px; margin: 0 -1rem .9rem; padding: 0 1rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .tabs { position: fixed; z-index: 30; inset: auto 0 0; height: calc(4rem + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
+  .tabs a { flex: 1; }
+  .tabs a[aria-current]::after { top: -2px; left: 24%; right: 24%; height: 3px; background: linear-gradient(90deg, #1fb6d8, #22d3ee 55%, #4ee6b8); }
+}
 /* Trên điện thoại, mỗi dòng của bảng báo cáo thành một khối: tên cột bên trái, giá trị bên phải. */
 @media screen and (max-width: 40rem) {
   .report thead { display: none; }
@@ -138,6 +197,9 @@
   }
   @page { size: A4 landscape; margin: 12mm; }
   body { font-size: 10pt; }
+  .bar { display: none; }
+  .shell { padding: 0; }
+  .verdict { padding: 0; background: none; }
   tr, .facts > div { break-inside: avoid; }
   h3 { break-after: avoid; }
   .scroll { overflow: visible; }

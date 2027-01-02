@@ -39,7 +39,7 @@
 </template>
 
 <template x-if="ready && me">
-<div class="min-h-dvh flex flex-col px-4 lg:px-8 pb-4">
+<div class="shell">
   <svg class="hidden" aria-hidden="true">
     <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6z"/><path d="M4.5 11h15M12 3.5V21"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 10.6a4 4 0 0 1-.6 7.9z"/></symbol>
@@ -50,6 +50,15 @@
     <symbol id="i-lines" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h11M4 18h14"/></symbol>
     <symbol id="i-braces" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4c-3 0-3 1.5-3 4s0 3.5-2.5 4C6 12.5 6 13.5 6 16s0 4 3 4M15 4c3 0 3 1.5 3 4s0 3.5 2.5 4c-2.5.5-2.5 1.5-2.5 4s0 4-3 4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2.4"/><path d="M7 6c5 0 4 6 9.5 6M7 18c5 0 4-6 9.5-6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v7.5M12 17.5h.01"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/></symbol>
     <symbol id="puck" viewBox="0 0 84 62">
       <path d="M4 24v14c0 3 2 4.5 5 6l27 13.5c4 2 8 2 12 0L75 44c3-1.5 5-3 5-6V24z" fill="#0a3138" stroke="currentColor" stroke-width="1.5"/>
       <path d="M36 4.5c4-2 8-2 12 0L75 18c6.5 3.200 6.5 8.8 0 12L48 43.5c-4 2-8 2-12 0L9 30c-6.5-3.200-6.5-8.8 0-12z" fill="#0f4650" stroke="currentColor" stroke-width="2.5"/>
@@ -57,17 +66,28 @@
   </svg>
   <datalist id="regions"><option value="ap-southeast-1"> <option value="ap-southeast-2"> <option value="ap-southeast-3"> <option value="ap-southeast-5"> <option value="ap-southeast-7"> <option value="ap-east-1"> <option value="ap-northeast-1"> <option value="ap-northeast-2"> <option value="ap-south-1"> <option value="eu-central-1"> <option value="eu-west-1"> <option value="eu-west-2"> <option value="us-east-1"> <option value="us-east-2"> <option value="us-west-2"></datalist>
 
-  <header class="print:hidden lg:sticky top-0 z-20 bg-bg flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-    <h1 class="text-base sm:text-lg font-semibold mr-auto">Sophos Log Collector</h1>
-    <nav class="flex flex-wrap gap-2 sm:gap-3" aria-label="Trang">
-      <template x-for="p in pages" :key="p.id">
-        <a class="btn text-sm" :href="'#/' + p.id" :aria-current="page === p.id ? 'page' : false" x-text="p.id === 'tai-khoan' ? me.username : p.label"></a>
+  <header class="bar">
+    <a class="brand" href="#/">
+      <svg viewBox="0 0 240 190" aria-hidden="true"><path d="M10 66v44c0 8 5 13 13 17l78 41c13 7 25 7 38 0l78-41c8-4 13-9 13-17V66z" fill="#072a30" stroke="#2bd0e2" stroke-width="8"/><path d="M101 11c13-7 25-7 38 0l78 41c17 9 17 19 0 28l-78 41c-13 7-25 7-38 0L23 80C6 71 6 61 23 52z" fill="#0d4852" stroke="#2bd0e2" stroke-width="10"/><path d="M72 66h30l18-22 18 44 14-22h18" fill="none" stroke="#e8f1f2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 class="lg:sr-only">Sophos Log Collector</h1>
+    </a>
+    <nav class="tabs" aria-label="Trang">
+      <template x-for="p in pages.filter((p) => p.icon)" :key="p.id">
+        <a :href="'#/' + p.id" :aria-current="(current?.parent ?? page) === p.id ? 'page' : false"><svg aria-hidden="true"><use :href="'#i-' + p.icon"/></svg><span x-text="p.label"></span></a>
       </template>
-      <button class="btn text-sm" @click="logout">Đăng xuất</button>
     </nav>
+    <a class="health" :class="health.level" href="#/" x-show="status"><i></i><span x-text="health.text"></span></a>
+    <a class="avatar" href="#/tai-khoan" :aria-label="'Tài khoản ' + me.username" :title="me.username" :aria-current="page === 'tai-khoan' ? 'page' : false" x-text="me.username[0].toUpperCase()"></a>
   </header>
 
-  <p x-show="notice && !panel" class="mb-3 rounded px-3 py-2 border" role="status" :class="notice?.bad ? 'bg-bad-bg text-bad border-bad' : 'bg-surface border-accent'" x-text="notice?.text"></p>
+  <div class="toast" role="status" x-show="notice && !panel" :class="notice?.bad ? 'bg-bad-bg text-bad border-bad' : 'bg-surface border-accent'">
+    <span class="min-w-0 break-words" x-text="notice?.text"></span><button class="link" @click="notice = null">Đóng</button>
+  </div>
+
+  <nav class="print:hidden mb-5" aria-label="Cài đặt" x-show="current?.parent">
+    <h2>Cài đặt</h2>
+    <div class="subtabs"><template x-for="p in pages.filter((p) => p.parent)" :key="p.id"><a :href="'#/' + p.id" :aria-current="page === p.id ? 'page' : false" x-text="p.label"></a></template></div>
+  </nav>
 
   <template x-if="status">
   <main class="flex-1 flex flex-col" x-show="page === ''">
@@ -96,9 +116,9 @@
             <button class="node flex-1 min-w-0" data-row @click="open(n.key)">
               <span class="port" :class="n.state" data-node><svg class="puck" viewBox="0 0 84 62" aria-hidden="true"><use href="#puck"/></svg><svg class="glyph" aria-hidden="true"><use :href="'#i-' + n.icon"/></svg></span>
               <span class="min-w-0">
-                <span class="block font-semibold truncate" x-text="n.name || n.id"></span>
+                <span class="block font-semibold leading-snug break-words" x-text="n.name || n.id"></span>
                 <span class="block text-sm" :class="n.alert ? 'text-warn' : { warn: 'text-warn', bad: 'text-bad' }[n.state] || 'text-muted'" x-text="n.text"></span>
-                <span class="block text-sm text-accent lg:hidden" x-show="n.rate" x-text="rate(n.rate)"></span>
+                <span class="block text-sm text-accent min-[85rem]:hidden" x-show="n.rate" x-text="rate(n.rate)"></span>
               </span>
             </button>
             <button class="switch" role="switch" x-show="isAdmin && !n.ghost && !n.fixed" :aria-checked="n.enabled ? 'true' : 'false'" :aria-label="'Bật ' + (n.name || n.id)" :disabled="busy" @click="toggle(n)"></button>
@@ -130,9 +150,9 @@
             <button class="node flex-1 min-w-0" data-row @click="open(n.key)">
               <span class="port" :class="n.state" data-node><svg class="glyph" aria-hidden="true"><use :href="'#i-' + n.icon"/></svg></span>
               <span class="min-w-0">
-                <span class="block font-semibold truncate" x-text="n.name || n.id"></span>
+                <span class="block font-semibold leading-snug break-words" x-text="n.name || n.id"></span>
                 <span class="block text-sm" :class="n.alert ? 'text-warn' : { warn: 'text-warn', bad: 'text-bad' }[n.state] || 'text-muted'" x-text="n.text"></span>
-                <span class="block text-sm text-accent lg:hidden" x-show="n.rate" x-text="rate(n.rate)"></span>
+                <span class="block text-sm text-accent min-[85rem]:hidden" x-show="n.rate" x-text="rate(n.rate)"></span>
               </span>
             </button>
             <button class="switch" role="switch" x-show="isAdmin && !n.ghost && !n.fixed" :aria-checked="n.enabled ? 'true' : 'false'" :aria-label="'Bật ' + (n.name || n.id)" :disabled="busy" @click="toggle(n)"></button>
@@ -146,7 +166,11 @@
       </section>
       <svg class="cables" aria-hidden="true"><g data-layer="tags"></g></svg>
     </div>
-    <p class="mt-4 text-sm tabular-nums" x-show="status.host"><button class="underline underline-offset-4" @click="open('vector')" x-text="hostText"></button></p>
+    <ul class="vitals" aria-label="Số liệu chính">
+      <template x-for="v in vitals" :key="v.label">
+        <li><button @click="open(v.target)"><span class="hint block" x-text="v.label"></span><strong class="text-lg tabular-nums" :class="{ bad: 'text-bad', warn: 'text-warn' }[v.level]" x-text="v.value"></strong></button></li>
+      </template>
+    </ul>
     <p class="hint mt-3">Bấm vào từng điểm trên sơ đồ để xem và cấu hình. Số log tính từ lần Vector khởi động gần nhất.</p>
   </main>
   </template>
@@ -154,16 +178,21 @@
   <template x-if="report">
   <main class="report page max-w-[110rem] space-y-10">
     <div>
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="mr-auto" x-text="reportTitle"></h2>
-        <div class="flex flex-wrap gap-2 print:hidden">
+      <h2 x-text="reportTitle"></h2>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-3 my-3 print:hidden">
+        <div class="seg" role="group" aria-label="Kỳ báo cáo">
           <template x-for="(label, key) in periods" :key="key">
-            <button class="btn text-sm" :aria-pressed="report.period === key ? 'true' : 'false'" :class="report.period === key && 'border-accent text-accent'" :disabled="busy" @click="loadReport(key)" x-text="label"></button>
+            <button :aria-pressed="report.period === key ? 'true' : 'false'" :disabled="busy" @click="loadReport(key)" x-text="label"></button>
           </template>
-          <button class="btn text-sm" :disabled="busy" @click="loadReport(report.period, report.previous)">Kỳ trước</button>
-          <button class="btn text-sm" :disabled="busy || !report.next" @click="loadReport(report.period, report.next)">Kỳ sau</button>
-          <a class="btn text-sm" :href="`/api/report.csv?period=${report.period}&date=${report.start}`" download>Tải CSV</a>
-          <button class="btn text-sm" @click="window.print()">In</button>
+        </div>
+        <div class="seg">
+          <button aria-label="Kỳ trước" title="Kỳ trước" :disabled="busy" @click="loadReport(report.period, report.previous)"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
+          <span class="tabular-nums" x-text="reportSpan"></span>
+          <button aria-label="Kỳ sau" title="Kỳ sau" :disabled="busy || !report.next" @click="loadReport(report.period, report.next)"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+        <div class="flex gap-5 sm:ml-auto">
+          <a class="quiet" :href="`/api/report.csv?period=${report.period}&date=${report.start}`" download><svg aria-hidden="true"><use href="#i-down"/></svg>Tải CSV</a>
+          <button class="quiet" @click="window.print()"><svg aria-hidden="true"><use href="#i-print"/></svg>In</button>
         </div>
       </div>
       <p class="hint mt-1" x-text="`Múi giờ ${report.timezone}. Chỉ tính việc thu và gửi log, không đọc nội dung log.`"></p>
@@ -172,13 +201,27 @@
       <p class="text-warn mt-1" x-show="report.detailed_from && report.detailed_from !== report.counted_from" x-text="`Dung lượng gốc, tỉ lệ nén, số request S3 và sự cố chỉ có từ ${stamp(report.detailed_from)}.`"></p>
     </div>
 
-    <section aria-labelledby="r-sum">
-      <h3 id="r-sum">Kết luận</h3>
-      <ul class="mt-3 space-y-1.5">
+    <section class="verdict" :class="verdict.level" aria-labelledby="r-sum">
+      <h3 id="r-sum"><svg aria-hidden="true"><use :href="verdict.level === 'ok' ? '#i-check' : '#i-alert'"/></svg><span x-text="verdict.text"></span></h3>
+      <ul class="mt-3 space-y-1">
         <template x-for="s in report.summary" :key="s.text">
           <li :class="{ bad: 'text-bad', warn: 'text-warn' }[s.level]"><strong x-text="{ bad: 'Cần xem: ', warn: 'Lưu ý: ', ok: 'Tốt: ' }[s.level]"></strong><span x-text="s.text"></span></li>
         </template>
       </ul>
+      <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+        <template x-for="[label, value, bad] in reportFigures" :key="label"><div><dt class="hint" x-text="label"></dt><dd class="text-2xl font-semibold tabular-nums" :class="bad && 'text-bad'" x-text="value"></dd></div></template>
+      </dl>
+    </section>
+
+    <section aria-labelledby="r-vol" x-show="report.counted">
+      <h3 id="r-vol" x-text="report.period === 'day' ? 'Số log mỗi giờ' : 'Số log mỗi ngày'"></h3>
+      <p class="text-sm mt-2 tabular-nums" aria-live="polite" x-text="volumeText"></p>
+      <div class="bars" @mouseleave="bar = null">
+        <template x-for="p in report.volume" :key="p[0]">
+          <div @mouseenter="bar = p"><span :style="`height:${p[1] ? Math.max(2, 100 * p[1] / volumeTop) : 0}%`"></span></div>
+        </template>
+      </div>
+      <p class="flex justify-between hint tabular-nums"><template x-for="t in volumeAxis" :key="t"><span x-text="t"></span></template></p>
     </section>
 
     <section aria-labelledby="r-src">
@@ -339,10 +382,10 @@
       <p class="text-warn" x-show="journal.data.missing.length" x-text="`Không thấy container: ${journal.data.missing.join(', ')}.`"></p>
       <ol class="entries">
         <template x-for="r in journal.data.rows" :key="r.service + r.at">
-          <li :class="{ ERROR: 'text-bad', WARNING: 'text-warn', DEBUG: 'text-muted' }[r.level]">
+          <li :class="r.level === 'DEBUG' && 'text-muted'">
             <span class="tabular-nums" x-text="when(Date.parse(r.at) / 1000)"></span>
             <span x-text="services[r.service]"></span>
-            <span x-text="{ ERROR: 'Lỗi', WARNING: 'Cảnh báo' }[r.level] || r.level"></span>
+            <span class="level" :class="{ ERROR: 'bg-bad-bg text-bad', WARNING: 'bg-warn-bg text-warn' }[r.level] || 'bg-surface text-muted'" x-text="{ ERROR: 'Lỗi', WARNING: 'Cảnh báo' }[r.level] || r.level"></span>
             <span class="text" x-text="r.text"></span>
           </li>
         </template>
@@ -354,8 +397,8 @@
   </template>
 
   <template x-if="webhook">
-  <main class="page max-w-3xl space-y-5">
-    <h2>Cảnh báo qua webhook</h2>
+  <main class="page max-w-3xl mx-0! space-y-5">
+    <h3>Cảnh báo qua webhook</h3>
     <form class="space-y-5" @submit.prevent="saveWebhook">
       <p class="hint">Collector gửi một HTTP POST dạng JSON khi có cảnh báo và khi cảnh báo hết. Cảnh báo phải kéo dài 1 phút mới gửi, cảnh báo nghiêm trọng được nhắc lại mỗi ngày.</p>
       <p class="rounded bg-bad-bg text-bad px-3 py-2" x-show="webhook.last_error" x-text="`Lần gửi gần nhất lỗi: ${webhook.last_error}`"></p>
@@ -384,9 +427,9 @@
   </template>
 
   <template x-if="page === 'user' && isAdmin">
-  <main class="page max-w-4xl space-y-6">
+  <main class="page max-w-4xl mx-0! space-y-6">
     <div class="flex flex-wrap items-center gap-2">
-      <h2 class="mr-auto">Quản lý user</h2>
+      <h3 class="mr-auto">Quản lý user</h3>
       <button class="btn btn-main" x-show="!newUser" @click="startUser">Thêm user</button>
     </div>
     <p class="hint">Admin làm được mọi việc. Viewer xem được sơ đồ và số liệu, không sửa được gì và không xem được mẫu log.</p>
@@ -409,9 +452,12 @@
   </main>
   </template>
 
-  <template x-if="restoreForm">
-  <main class="page max-w-3xl space-y-6">
-    <h2>Tài khoản</h2>
+  <template x-if="page === 'tai-khoan'">
+  <main class="page max-w-3xl mx-0! space-y-6">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 class="mr-auto">Tài khoản</h2>
+      <button class="btn" @click="logout">Đăng xuất</button>
+    </div>
     <form class="space-y-4" @submit.prevent="changePassword">
       <h3 x-text="`Đổi mật khẩu của ${me.username}`"></h3>
       <div class="grid sm:grid-cols-2 gap-4">
@@ -421,35 +467,6 @@
       <button class="btn" :disabled="busy">Đổi mật khẩu</button>
     </form>
     <template x-if="isAdmin">
-    <div class="space-y-6">
-      <section class="panel space-y-4">
-        <h3>Backup</h3>
-        <p class="hint">File chứa toàn bộ cấu hình, secret và user, mã hoá bằng mật khẩu dưới đây. Không gồm log, file .env và certificate.</p>
-        <form class="flex flex-wrap items-end gap-3" @submit.prevent="downloadBackup">
-          <label class="flex-1 min-w-48">Mật khẩu cho file <input class="field mt-1" type="password" autocomplete="new-password" minlength="10" x-model="backupForm.password" required></label>
-          <label class="flex gap-2 items-center py-1.5"><input type="checkbox" x-model="backupForm.metrics"> Kèm lịch sử metrics</label>
-          <button class="btn" :disabled="busy">Tải backup</button>
-        </form>
-      </section>
-
-      <section class="panel space-y-4">
-        <h3>Restore</h3>
-        <form class="flex flex-wrap items-end gap-3" @submit.prevent="restore(true)">
-          <label class="flex-1 min-w-48">File backup <input class="field mt-1" type="file" accept=".backup" @change="restoreForm.file = $event.target.files[0]; restoreForm.plan = null" required></label>
-          <label class="flex-1 min-w-48">Mật khẩu của file <input class="field mt-1" type="password" autocomplete="off" x-model="restoreForm.password" required></label>
-          <button class="btn" :disabled="busy">Xem trước</button>
-        </form>
-        <template x-if="restoreForm.plan">
-          <div class="space-y-3">
-            <p x-text="`Bản backup lúc ${when(restoreForm.plan.created_at)}${restoreForm.plan.metrics ? ', có kèm lịch sử metrics' : ''}.`"></p>
-            <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th><span class="sr-only">Mục</span></th><th>Đang dùng</th><th>Sau khi Restore</th></tr></thead>
-              <tbody><template x-for="row in restoreRows(restoreForm.plan)" :key="row.label"><tr><td class="text-muted" x-text="row.label"></td><td x-text="row.now"></td><td x-text="row.next"></td></tr></template></tbody></table></div>
-            <p class="rounded bg-warn-bg text-warn px-3 py-2" x-show="restoreForm.plan.stale_centrals.length" x-text="`${restoreForm.plan.stale_centrals.join(', ')}: vị trí đọc đã quá 24 giờ nên sẽ lấy lại log cũ như lần đầu kết nối. Phần log cũ hơn không lấy lại được từ Sophos.`"></p>
-            <button type="button" class="btn btn-bad" :disabled="busy" @click="restore(false)">Restore, thay cấu hình hiện tại</button>
-          </div>
-        </template>
-      </section>
-
       <section class="panel">
         <h3>Nhật ký thao tác</h3>
         <p class="hint">200 việc gần nhất. Lưu 90 ngày.</p>
@@ -458,18 +475,52 @@
           <tbody><template x-for="(a, i) in auditLog" :key="i"><tr><td class="whitespace-nowrap" x-text="when(a.at)"></td><td x-text="a.username"></td><td x-text="a.ip"></td><td><span x-text="a.action"></span> <span class="hint break-all" x-text="a.detail"></span></td></tr></template></tbody>
         </table></div>
       </section>
-    </div>
     </template>
   </main>
   </template>
 
-  <dialog class="drawer" aria-labelledby="t-drawer" @close="closed">
-    <div class="p-5 sm:p-7 space-y-6">
+  <template x-if="restoreForm">
+  <main class="page max-w-3xl mx-0! space-y-6">
+    <section class="space-y-4">
+      <h3>Backup</h3>
+      <p class="hint">File chứa toàn bộ cấu hình, secret và user, mã hoá bằng mật khẩu dưới đây. Không gồm log, file .env và certificate.</p>
+      <form class="flex flex-wrap items-end gap-3" @submit.prevent="downloadBackup">
+        <label class="flex-1 min-w-48">Mật khẩu cho file <input class="field mt-1" type="password" autocomplete="new-password" minlength="10" x-model="backupForm.password" required></label>
+        <label class="flex gap-2 items-center py-1.5"><input type="checkbox" x-model="backupForm.metrics"> Kèm lịch sử metrics</label>
+        <button class="btn" :disabled="busy">Tải backup</button>
+      </form>
+    </section>
+
+    <section class="panel space-y-4">
+      <h3>Restore</h3>
+      <form class="flex flex-wrap items-end gap-3" @submit.prevent="restore(true)">
+        <label class="flex-1 min-w-48">File backup <input class="field mt-1" type="file" accept=".backup" @change="restoreForm.file = $event.target.files[0]; restoreForm.plan = null" required></label>
+        <label class="flex-1 min-w-48">Mật khẩu của file <input class="field mt-1" type="password" autocomplete="off" x-model="restoreForm.password" required></label>
+        <button class="btn" :disabled="busy">Xem trước</button>
+      </form>
+      <template x-if="restoreForm.plan">
+        <div class="space-y-3">
+          <p x-text="`Bản backup lúc ${when(restoreForm.plan.created_at)}${restoreForm.plan.metrics ? ', có kèm lịch sử metrics' : ''}.`"></p>
+          <div tabindex="0" role="group" aria-label="Bảng, cuộn ngang được" class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th><span class="sr-only">Mục</span></th><th>Đang dùng</th><th>Sau khi Restore</th></tr></thead>
+            <tbody><template x-for="row in restoreRows(restoreForm.plan)" :key="row.label"><tr><td class="text-muted" x-text="row.label"></td><td x-text="row.now"></td><td x-text="row.next"></td></tr></template></tbody></table></div>
+          <p class="rounded bg-warn-bg text-warn px-3 py-2" x-show="restoreForm.plan.stale_centrals.length" x-text="`${restoreForm.plan.stale_centrals.join(', ')}: vị trí đọc đã quá 24 giờ nên sẽ lấy lại log cũ như lần đầu kết nối. Phần log cũ hơn không lấy lại được từ Sophos.`"></p>
+          <button type="button" class="btn btn-bad" :disabled="busy" @click="restore(false)">Restore, thay cấu hình hiện tại</button>
+        </div>
+      </template>
+    </section>
+  </main>
+  </template>
+
+  <!-- Chặn cả keydown lẫn cancel: Chrome có thể đóng dialog, hoặc đóng hai dialog cùng lúc, nếu chỉ chặn cancel. -->
+  <dialog class="drawer" aria-labelledby="t-drawer" @close="closed" @cancel.self.prevent="dismiss" @keydown.escape="if (!$event.defaultPrevented) { $event.preventDefault(); dismiss() }">
+    <div class="px-5 sm:px-7 pb-7 space-y-6">
+      <div class="sticky top-0 z-20 bg-surface pt-5 sm:pt-7 pb-3 mb-3! space-y-3">
       <div class="flex items-start gap-4">
         <h2 id="t-drawer" class="mr-auto break-words min-w-0" x-text="title"></h2>
-        <button class="btn text-sm" @click="close">Đóng</button>
+        <button class="btn text-sm" @click="dismiss">Đóng</button>
       </div>
       <p x-show="notice" class="rounded px-3 py-2 border" role="status" :class="notice?.bad ? 'bg-bad-bg text-bad border-bad' : 'bg-bg border-accent'" x-text="notice?.text"></p>
+      </div>
 
       <!-- Lịch sử số log -->
       <template x-if="chart">
@@ -531,7 +582,7 @@
                 <p>Chưa có dòng nào. Vector cần vài giây để bắt đầu. Nếu vẫn không thấy, kiểm tra:</p>
                 <ul class="list-disc pl-5 mt-1">
                   <li>Syslog server trên Firewall trỏ đúng IP và cổng của máy chủ này.</li>
-                  <li>IP và Device ID bên dưới đúng với thiết bị. <button type="button" class="underline underline-offset-4" x-show="status.pending" @click="close(); $nextTick(() => open('pending'))" x-text="`Có ${status.pending} thiết bị đang bị chặn, bấm để xem.`"></button></li>
+                  <li>IP và Device ID bên dưới đúng với thiết bị. <button type="button" class="underline underline-offset-4" x-show="status.pending" @click="if (await dismiss()) $nextTick(() => open('pending'))" x-text="`Có ${status.pending} thiết bị đang bị chặn, bấm để xem.`"></button></li>
                   <li x-show="form.tls_only">Firewall này chỉ nhận qua TLS, cổng 6514.</li>
                 </ul>
               </div>
@@ -978,6 +1029,19 @@
       </template>
       </fieldset>
     </div>
+  </dialog>
+
+  <dialog class="ask" aria-labelledby="t-ask" @keydown.escape.prevent="answer(false)" @cancel.prevent="answer(false)" @close="if (!$el.open) answer(false)">
+    <form class="space-y-5" @submit.prevent="answer(true)">
+      <p id="t-ask" class="whitespace-pre-line break-words" x-text="question?.text"></p>
+      <template x-if="question?.password">
+        <label class="block">Mật khẩu mới (ít nhất 10 ký tự) <input class="field mt-1" type="password" autocomplete="new-password" minlength="10" x-model="question.value" required></label>
+      </template>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" class="btn" @click="answer(false)" x-text="question?.cancel || 'Huỷ'"></button>
+        <button class="btn" :class="question?.password ? 'btn-main' : 'btn-bad border-bad'" x-text="question?.action"></button>
+      </div>
+    </form>
   </dialog>
 </div>
 </template>

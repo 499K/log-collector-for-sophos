@@ -78,8 +78,10 @@ const SEVERITIES = [[0, "Lấy tất cả"], [0.2, "Từ Low (0.2)"], [0.4, "T�
 const SPANS = { "24h": "24 giờ", "7d": "7 ngày", "30d": "30 ngày" };
 /* Mỗi trang một hash, để nút Back và tải lại trang hoạt động đúng. */
 const PAGES = [
-  { id: "", label: "Dashboard" }, { id: "bao-cao", label: "Báo cáo" }, { id: "nhat-ky", label: "Nhật ký", admin: true },
-  { id: "webhook", label: "Webhook", admin: true }, { id: "user", label: "Quản lý user", admin: true }, { id: "tai-khoan", label: "Tài khoản" },
+  { id: "", label: "Dashboard", icon: "flow" }, { id: "bao-cao", label: "Báo cáo", icon: "chart" }, { id: "nhat-ky", label: "Nhật ký", icon: "lines", admin: true },
+  { id: "webhook", label: "Cài đặt", icon: "gear", admin: true },
+  { id: "webhook", label: "Webhook", parent: "webhook", admin: true }, { id: "user", label: "Quản lý user", parent: "webhook", admin: true },
+  { id: "backup", label: "Backup và Restore", parent: "webhook", admin: true }, { id: "tai-khoan", label: "Tài khoản" },
 ];
 const PICKS = { all: "Tất cả nguồn", firewall: "Chỉ Firewall", central: "Chỉ Central", custom: "Tự chọn nguồn" };
 const commaList = (text) => text.split(/[\s,;]+/).filter(Boolean);
@@ -100,7 +102,7 @@ document.addEventListener("invalid", ({ target: field }) => {
 document.addEventListener("alpine:init", () => {
   Alpine.data("console_", () => ({
     ready: false, me: null, hasUsers: true, recovering: false, credentials: { username: "", password: "", token: "" }, loginError: "",
-    busy: false, notice: null, page: null, picks: PICKS,
+    busy: false, notice: null, question: null, clean: "null", page: null, picks: PICKS,
     types: TYPES,
     status: null, firewall: null, centrals: [], localSaved: null, destinations: [],
     panel: null, // node đang mở: {kind, id, isNew}
@@ -109,7 +111,7 @@ document.addEventListener("alpine:init", () => {
     passwords: { old: "", new: "" }, backupForm: { password: "", metrics: false }, restoreForm: null,
     chart: null, spans: SPANS, centralTypes: CENTRAL_TYPES, severities: SEVERITIES,
     estimate: { gbPerDay: 20, ratio: 6 },
-    drawn: {}, report: null, periods: { day: "Ngày", week: "Tuần", month: "Tháng" },
+    drawn: {}, report: null, bar: null, periods: { day: "Ngày", week: "Tuần", month: "Tháng" },
     journal: null, live: null, // trang nhật ký hệ thống, và log trực tiếp của Firewall đang mở
     services: { all: "Tất cả", "web-collector": "App", vector: "Vector", "docker-proxy": "docker-proxy" },
     levels: { DEBUG: "Mọi mức", INFO: "Từ INFO", WARNING: "Từ cảnh báo", ERROR: "Chỉ lỗi" },
@@ -124,6 +126,7 @@ document.addEventListener("alpine:init", () => {
         if (this.journal?.auto && !this.journal.loading && !document.hidden) this.quietly(() => this.fetchJournal());
       }, 5000);
       addEventListener("hashchange", () => this.route());
+      addEventListener("beforeunload", (e) => { if (this.dirty) e.preventDefault(); });
       new ResizeObserver(() => this.draw()).observe(document.body);
     },
     get isAdmin() { return this.me?.role === "admin"; },
@@ -137,12 +140,20 @@ document.addEventListener("alpine:init", () => {
 
     /* ---------- Trang ---------- */
     get pages() { return PAGES.filter((p) => !p.admin || this.isAdmin); },
+    get current() { return PAGES.findLast((p) => p.id === this.page); },
+    get health() {
+      const alerts = this.status?.alerts || [];
+      if (!alerts.length) return { level: "ok", text: "Chạy tốt" };
+      return { level: alerts.some((a) => a.level === "critical") ? "bad" : "warn", text: `${alerts.length} cảnh báo` };
+    },
     go(path) { location.hash = `#/${path}`; },
     async route() {
       if (!this.me) return;
       const hash = location.hash, [id = "", ...rest] = hash.replace(/^#\/?/, "").split("/");
       if (!this.pages.some((p) => p.id === id)) return location.replace("#/");
       const fresh = id !== this.page;
+      if ((fresh || this.panel) && !(await this.discard())) return history.replaceState(null, "", `#/${this.page}`);
+      if (location.hash !== hash) return; // đã sang trang khác trong lúc hỏi
       this.close();
       this.notice = null;
       this.page = id;
@@ -153,11 +164,13 @@ document.addEventListener("alpine:init", () => {
         if (!id) this.$nextTick(() => this.draw());
         if (id === "nhat-ky") await this.openJournal(rest[0] in this.services ? rest[0] : "all");
         if (id === "webhook") this.webhook = await this.api("GET", "/webhook");
+        if (id === "webhook") this.mark();
         if (id === "user") await this.loadUsers();
         if (id === "tai-khoan") await this.openAccount();
+        if (id === "backup") this.openBackup();
         if (id === "bao-cao") {
           const report = await this.api("GET", `/report?${new URLSearchParams({ period: rest[0] in this.periods ? rest[0] : "day", ...(rest[1] && { date: rest[1] }) })}`);
-          if (location.hash === hash) this.report = report; // đã bấm sang kỳ hoặc trang khác thì bỏ kết quả cũ
+          if (location.hash === hash) { this.report = report; this.bar = null; } // đã bấm sang kỳ hoặc trang khác thì bỏ kết quả cũ
         }
       } catch (e) { if (location.hash === hash) this.say(e.message, true); }
     },
@@ -186,7 +199,32 @@ document.addEventListener("alpine:init", () => {
       this.$nextTick(() => (field.matches("input, select, textarea") ? field : field.querySelector("input:not([type=hidden]), select"))?.focus());
     },
     async quietly(action) { try { await action(); } catch { /* lần làm mới sau sẽ thử lại */ } },
-    say(text, bad = false) { this.notice = { text, bad }; },
+    /* Trên trang, báo thành công tự ẩn; báo lỗi và thông báo trong bảng thì giữ lại. */
+    say(text, bad = false) {
+      const notice = this.notice = { text, bad, at: Date.now() };
+      if (!bad) setTimeout(() => { if (this.notice?.at === notice.at && !this.panel) this.notice = null; }, 8000);
+    },
+    /* Hỏi lại bằng hộp thoại của app. Trả về true, mật khẩu vừa nhập, hoặc false. */
+    ask(question) {
+      return new Promise((resolve) => {
+        this.question = { value: "", ...question, resolve };
+        this.$nextTick(() => { if (this.question) document.querySelector(".ask").showModal(); });
+      });
+    },
+    answer(ok) {
+      const q = this.question;
+      if (!q) return;
+      this.question = null;
+      document.querySelector(".ask")?.close();
+      q.resolve(ok && (q.password ? q.value : true));
+    },
+    /* Form đang mở so với lúc mới mở, để không làm mất phần đã nhập. */
+    get draft() { return JSON.stringify(this.form || this.local || this.webhook || this.newUser); },
+    get dirty() { return this.draft !== "null" && this.draft !== this.clean; },
+    mark() { this.clean = this.draft; },
+    async discard() {
+      return !this.dirty || this.ask({ text: "Bỏ phần đã nhập? Thay đổi chưa lưu sẽ mất.", action: "Bỏ thay đổi", cancel: "Sửa tiếp" });
+    },
     sayResult(r, ok) { this.say(r.status === "ok" ? ok : r.message, r.status !== "ok"); },
 
     async login() {
@@ -202,7 +240,7 @@ document.addEventListener("alpine:init", () => {
       } catch (e) { this.loginError = e.message; }
     },
     async logout() { await this.api("POST", "/logout"); this.leave(); },
-    leave() { this.close(); this.report = this.journal = this.webhook = this.newUser = this.restoreForm = this.me = this.page = null; },
+    leave() { this.close(); this.question = null; this.report = this.journal = this.webhook = this.newUser = this.restoreForm = this.me = this.page = null; },
 
     async loadAll() {
       [this.firewall, this.centrals, this.localSaved, this.destinations] = await Promise.all(
@@ -221,7 +259,7 @@ document.addEventListener("alpine:init", () => {
       const node = (kind, icon, s, live, error) => ({
         key: `${kind}:${s.id}`, kind, id: s.id, name: s.name, icon, enabled: s.enabled, rate: s.enabled ? live?.rate || 0 : 0,
         state: !s.enabled ? "off" : live?.silent_since ? "bad" : down || error ? "warn" : "ok",
-        text: !s.enabled ? "Đang tắt" : live?.silent_since ? `Im lặng từ ${this.clock(live.silent_since)}` : error ? "Sync lỗi" : live?.total ? `${this.count(live.total)} log đã nhận`
+        text: !s.enabled ? "Đang tắt" : live?.silent_since ? `Im lặng từ ${this.clock(live.silent_since)}` : error ? "Sync lỗi" : live?.total ? `${this.count(live.total)} log`
           : live?.last_success_at ? "Chưa có log mới" : "Chờ log đầu tiên",
       });
       const list = this.firewall.sources.map((s) =>
@@ -244,7 +282,7 @@ document.addEventListener("alpine:init", () => {
         return {
           key, icon, name, kind, enabled, rate: enabled ? sum("rate") : 0,
           state: !enabled ? "off" : bad ? "bad" : warn ? "warn" : "ok",
-          text: !enabled ? "Đang tắt" : bad ? "Đang thiếu log" : warn ? "Đang gửi lỗi" : sum("sent") ? `${this.count(sum("sent"))} log đã gửi` : "Chờ log đầu tiên",
+          text: !enabled ? "Đang tắt" : bad ? "Đang thiếu log" : warn ? "Đang gửi lỗi" : sum("sent") ? `${this.count(sum("sent"))} log` : "Chờ log đầu tiên",
         };
       };
       const list = [node("local", "disk", "Local Storage", "local", this.localSaved.enabled, live("local"))];
@@ -280,6 +318,7 @@ document.addEventListener("alpine:init", () => {
       };
       const hub = box(stage.querySelector("[data-hub]"));
       const wide = matchMedia("(min-width: 64rem)").matches;
+      const roomy = matchMedia("(min-width: 85rem)").matches; // hẹp hơn thì tốc độ nằm dưới tên
       const S = (x1, y1, x2, y2) => `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
       const cables = [], tags = [];
       const add = (path, node, tag) => {
@@ -295,7 +334,7 @@ document.addEventListener("alpine:init", () => {
           }
         }
         cables[node.state === "off" ? "unshift" : "push"](svg); // dây đang tắt nằm dưới, vì trên điện thoại các dây chung một đoạn
-        if (tag && node.state !== "off") {
+        if (tag && roomy && node.state !== "off") {
           const text = this.rate(node.rate).replace("<", "&lt;"), w = text.replace("&lt;", "<").length * 7.4 + 18;
           tags.push(`<rect x="${tag.x - w / 2}" y="${tag.y - 13}" width="${w}" height="26" rx="5" fill="#07282d" stroke="#2bd0e2"/>` +
             `<text x="${tag.x}" y="${tag.y + 4.5}" text-anchor="middle" fill="#8eeaf4" font-size="13">${text}</text>`);
@@ -361,9 +400,14 @@ document.addEventListener("alpine:init", () => {
       const title = kind === "dest" ? this.destName(a) : kind === "s3" ? this.destName(this.destinations.find((d) => d.role === "primary")?.id) || "S3" : kind === "local" ? "Local Storage" : name;
       return ["s3", "dest", "local"].includes(kind) && stream ? `${title} (log ${stream})` : title;
     },
-    show() { this.$nextTick(() => { if (!this.drawer.open) this.drawer.showModal(); this.drawer.scrollTop = 0; }); },
+    show() { this.mark(); this.$nextTick(() => { if (!this.drawer.open) this.drawer.showModal(); this.drawer.scrollTop = 0; }); },
     close() { this.drawer?.close(); },
-    closed() { this.stopLive(); this.panel = this.form = this.chart = null; if (this.notice?.bad) this.notice = null; },
+    async dismiss() {
+      if (this.question || !(await this.discard())) return false;
+      this.close();
+      return true;
+    },
+    closed() { this.stopLive(); this.panel = this.form = this.local = this.chart = null; if (this.notice?.bad) this.notice = null; },
     get title() {
       const p = this.panel;
       if (!p) return "";
@@ -388,6 +432,31 @@ document.addEventListener("alpine:init", () => {
       const r = this.report;
       if (r.period === "day") return `Báo cáo ngày ${this.day(r.start)}`;
       return r.period === "month" ? `Báo cáo tháng ${r.start.slice(5, 7)}/${r.start.slice(0, 4)}` : `Báo cáo tuần ${this.day(r.start)} đến ${this.day(r.end)}`;
+    },
+    get reportSpan() {
+      const r = this.report;
+      return r.period === "day" ? this.day(r.start) : r.period === "month" ? `${r.start.slice(5, 7)}/${r.start.slice(0, 4)}` : `${this.day(r.start).slice(0, 5)} đến ${this.day(r.end).slice(0, 5)}`;
+    },
+    get verdict() {
+      const n = (level) => this.report.summary.filter((s) => s.level === level).length;
+      return n("bad") ? { level: "bad", text: `${n("bad")} việc cần xem` } : n("warn") ? { level: "warn", text: `${n("warn")} điểm cần lưu ý` } : { level: "ok", text: "Không phát hiện vấn đề" };
+    },
+    /* Một log bị bỏ ở hai đích thì tính hai lần, nên nhãn ghi rõ là ở các đích. */
+    get reportFigures() {
+      const r = this.report, lost = r.local.lost + this.sum(r.s3, "lost") + this.sum(r.others, "lost");
+      return [["Log đã nhận", this.count(r.logs)], ["Dung lượng gốc", r.raw_bytes ? this.bytes(r.raw_bytes) : "–"],
+        ["Log bị bỏ ở các đích", this.count(lost), lost > 0], ["Thời gian App chạy", this.percentText(r.uptime.app)]];
+    },
+    barLabel(t) { return this.report.period === "day" ? this.stamp(t).slice(0, 5) : new Date(t * 1000).toLocaleDateString("vi-VN", { timeZone: this.report.timezone, day: "2-digit", month: "2-digit" }).replace("-", "/"); },
+    get volumeTop() { return Math.max(1, ...this.report.volume.map((p) => p[1])); },
+    get volumeText() {
+      if (this.bar) return `${this.barLabel(this.bar[0])}: ${this.bar[1] === null ? "chưa có số liệu" : `${this.count(this.bar[1])} log`}`;
+      const top = this.report.volume.reduce((a, b) => (b[1] > a[1] ? b : a));
+      return top[1] ? `Cao nhất ${this.barLabel(top[0])}, ${this.count(top[1])} log` : "Chưa có log nào";
+    },
+    get volumeAxis() {
+      const v = this.report.volume;
+      return this.report.period === "day" ? ["00:00", "06:00", "12:00", "18:00", "24:00"] : [v[0], v[v.length - 1]].map((p) => this.barLabel(p[0]));
     },
     sourceNote: (s) => [{ firewall: "Firewall", central: "Central", deleted: "Đã xoá khỏi cấu hình", unknown: "" }[s.kind], ...s.notes].filter(Boolean).join(". "),
     fileLabel(s) { return !s.source ? `Trước khi tách (${s.stream})` : s.source === "unknown" ? `Không rõ nguồn (${s.stream})` : this.sourceName(s.source); },
@@ -485,11 +554,17 @@ document.addEventListener("alpine:init", () => {
     },
     get isGauge() { return this.chart?.name.startsWith("host:"); },
     percentText: (value) => value === null ? "–" : `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`,
-    get hostText() {
-      const h = this.status.host;
-      if (!h) return "";
-      const bad = (this.status.containers || []).filter((c) => c.state !== "running" || c.health === "unhealthy").length;
-      return `Máy chủ: CPU ${this.percentText(h.cpu_percent)}, RAM ${this.percentText(h.memory_percent)}${bad ? `, ${bad} container đang lỗi` : ""}`;
+    /* Dải số liệu dưới sơ đồ, bấm vào thì mở bảng liên quan. */
+    get vitals() {
+      const s = this.status, on = this.targets.filter((t) => t.enabled), good = on.filter((t) => t.state === "ok").length;
+      const broken = (s.containers || []).filter((c) => c.state !== "running" || c.health === "unhealthy").length;
+      return [
+        { label: "Đang nhận", value: this.rate(this.sum(this.sources, "rate")), target: "vector" },
+        { label: "Đích chạy tốt", value: on.length ? `${good} trên ${on.length}` : "Chưa bật đích nào", level: on.some((t) => t.state === "bad") ? "bad" : good < on.length ? "warn" : "", target: "vector" },
+        { label: "Đĩa còn trống", value: this.bytes(s.local?.free), target: "local" },
+        ...(s.host ? [{ label: "CPU máy chủ", value: this.percentText(s.host.cpu_percent), target: "vector" }, { label: "RAM máy chủ", value: this.percentText(s.host.memory_percent), target: "vector" }] : []),
+        ...(broken ? [{ label: "Container đang lỗi", value: broken, level: "bad", target: "vector" }] : []),
+      ];
     },
     duration(seconds) {
       const d = Math.floor(seconds / 86400), h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60;
@@ -546,7 +621,7 @@ document.addEventListener("alpine:init", () => {
         if (e.status === 409) {
           await this.loadAll();
           const latest = this.panel?.kind === "firewall" && !this.panel.isNew && this.firewall.sources.find((s) => s.id === this.panel.id);
-          if (latest) this.editFirewall(latest);
+          if (latest) { this.editFirewall(latest); this.mark(); }
         }
         throw e;
       }
@@ -563,8 +638,8 @@ document.addEventListener("alpine:init", () => {
         await this.saved(`Đã lưu Firewall ${this.form.id}.`);
       });
     },
-    deleteFirewall() {
-      if (!confirm(`Xoá Firewall ${this.panel.id} khỏi sơ đồ? Log thiết bị này gửi tới sẽ bị chặn. Log đã lưu không bị ảnh hưởng.`)) return;
+    async deleteFirewall() {
+      if (!(await this.ask({ text: `Xoá Firewall ${this.panel.id} khỏi sơ đồ? Log thiết bị này gửi tới sẽ bị chặn. Log đã lưu không bị ảnh hưởng.`, action: "Xoá Firewall" }))) return;
       this.run("delete", async () => {
         await this.putFirewallSources(this.firewall.sources.filter((s) => s.id !== this.panel.id));
         await this.saved(`Đã xoá Firewall ${this.panel.id}.`);
@@ -583,8 +658,8 @@ document.addEventListener("alpine:init", () => {
         this.mergeInto[key] ??= d.same_device || d.same_ip[0] || "";
       }
     },
-    decide(device, action, id) {
-      if (action === "deny" && !confirm(`Từ chối thiết bị ${device.device_id || "không có Device ID"} ở IP ${device.ip}? Log của nó tiếp tục bị chặn và không hỏi lại.`)) return;
+    async decide(device, action, id) {
+      if (action === "deny" && !(await this.ask({ text: `Từ chối thiết bị ${device.device_id || "không có Device ID"} ở IP ${device.ip}? Log của nó tiếp tục bị chặn và không hỏi lại.`, action: "Từ chối" }))) return;;
       this.run("save", async () => {
         await this.api("POST", "/firewall/decide", { ip: device.ip, device_id: device.device_id, action, id: id || null });
         await this.loadPending();
@@ -600,6 +675,7 @@ document.addEventListener("alpine:init", () => {
     saveWebhook() {
       this.run("save", async () => {
         this.webhook = await this.api("PUT", "/webhook", this.webhook);
+        this.mark();
         await this.loadStatus();
         this.say("Đã lưu webhook.");
       });
@@ -611,11 +687,13 @@ document.addEventListener("alpine:init", () => {
     /* ---------- Tài khoản và backup ---------- */
     async openAccount() {
       this.passwords = { old: "", new: "" };
-      this.backupForm = { password: "", metrics: false };
-      this.restoreForm = { file: null, password: "", plan: null };
       if (this.isAdmin) this.auditLog = await this.api("GET", "/audit");
     },
-    startUser() { this.newUser = { username: "", password: "", role: "viewer" }; this.$nextTick(() => document.querySelector("#new-user input").focus()); },
+    openBackup() {
+      this.backupForm = { password: "", metrics: false };
+      this.restoreForm = { file: null, password: "", plan: null };
+    },
+    startUser() { this.newUser = { username: "", password: "", role: "viewer" }; this.mark(); this.$nextTick(() => document.querySelector("#new-user input").focus()); },
     async loadUsers() { this.users = await this.api("GET", "/users"); },
     changePassword() {
       this.run("save", async () => {
@@ -640,8 +718,8 @@ document.addEventListener("alpine:init", () => {
         await this.loadSession();
       });
     },
-    resetPassword(u) {
-      const password = prompt(`Mật khẩu mới cho ${u.username} (ít nhất 10 ký tự):`);
+    async resetPassword(u) {
+      const password = await this.ask({ text: `Đặt lại mật khẩu của ${u.username}. Các phiên đăng nhập của user này sẽ bị thoát.`, action: "Đặt lại", password: true });
       if (!password) return;
       this.run("save", async () => {
         await this.api("PUT", `/users/${u.username}`, { role: u.role, password });
@@ -649,8 +727,8 @@ document.addEventListener("alpine:init", () => {
         await this.loadSession();
       });
     },
-    deleteUser(u) {
-      if (!confirm(`Xoá user ${u.username}?`)) return;
+    async deleteUser(u) {
+      if (!(await this.ask({ text: `Xoá user ${u.username}?`, action: "Xoá user" }))) return;
       this.run("delete", async () => { await this.api("DELETE", `/users/${u.username}`); await this.loadSession(); if (this.me) await this.loadUsers(); this.say(`Đã xoá ${u.username}.`); });
     },
     downloadBackup() {
@@ -665,15 +743,15 @@ document.addEventListener("alpine:init", () => {
         this.say("Đã tải backup. Hãy cất mật khẩu ở nơi khác với file: quên mật khẩu thì không mở được.");
       });
     },
-    restore(preview) {
-      if (!preview && !confirm("Restore sẽ thay toàn bộ cấu hình, secret và user hiện tại. Tiếp tục?")) return;
+    async restore(preview) {
+      if (!preview && !(await this.ask({ text: "Restore sẽ thay toàn bộ cấu hình, secret và user hiện tại.", action: "Restore" }))) return;
       this.run("restore", async () => {
         const { file, password } = this.restoreForm;
         const headers = { "Content-Type": "application/octet-stream", "X-Backup-Password": encodeURIComponent(password) };
         const r = await (await this.request("POST", preview ? "/restore/preview" : "/restore", file, headers)).json();
         if (preview) { this.restoreForm.plan = r; return; }
         await this.loadSession();
-        if (this.me) { await this.loadAll(); await this.openAccount(); }
+        if (this.me) { await this.loadAll(); this.openBackup(); }
         this.say("Đã Restore cấu hình.");
       });
     },
@@ -689,8 +767,8 @@ document.addEventListener("alpine:init", () => {
         await this.saved(`Đã lưu Central ${this.form.id}.`);
       });
     },
-    deleteCentral() {
-      if (!confirm(`Xoá Central ${this.panel.id}? Log đã lưu không bị ảnh hưởng.`)) return;
+    async deleteCentral() {
+      if (!(await this.ask({ text: `Xoá Central ${this.panel.id}? Log đã lưu không bị ảnh hưởng.`, action: "Xoá Central" }))) return;
       this.run("delete", async () => {
         await this.api("DELETE", `/centrals/${this.panel.id}`);
         await this.saved(`Đã xoá Central ${this.panel.id}.`);
@@ -719,20 +797,20 @@ document.addEventListener("alpine:init", () => {
         if (c) this.say(c.last_error || `Sync xong: ${this.centralCounts()}.`, !!c.last_error);
       });
     },
-    resetCursor() {
-      if (!confirm(`Lấy lại log cũ trong ${this.centrals.find((c) => c.id === this.panel.id).from_date_offset_minutes} phút gần nhất, riêng Case là 30 ngày? Log đã lấy trước đó có thể bị trùng.`)) return;
+    async resetCursor() {
+      if (!(await this.ask({ text: `Lấy lại log cũ trong ${this.centrals.find((c) => c.id === this.panel.id).from_date_offset_minutes} phút gần nhất, riêng Case là 30 ngày? Log đã lấy trước đó có thể bị trùng.`, action: "Lấy lại log cũ" }))) return;
       this.run("reset", async () => { await this.api("POST", `/centrals/${this.panel.id}/reset-cursor`); this.say("Đã đặt lại. Lần sync kế tiếp sẽ lấy lại log cũ."); });
     },
 
     /* ---------- Bật/tắt ngay trên sơ đồ ---------- */
-    toggle(node) {
+    async toggle(node) {
       const on = !node.enabled;
-      if (!on && !confirm(`Tắt ${node.name || node.id}? ${{
+      if (!on && !(await this.ask({ action: "Tắt", text: `Tắt ${node.name || node.id}? ${{
         firewall: "Log từ Firewall này sẽ bị bỏ cho tới khi bật lại.",
         central: "Collector ngừng kéo log. Sophos chỉ giữ log 24 giờ.",
         local: "Log mới sẽ không được lưu trên máy chủ.",
         dest: "Log mới sẽ không được gửi tới đích này.",
-      }[node.kind]}`)) return;
+      }[node.kind]}` }))) return;
       this.run("save", async () => {
         if (node.kind === "firewall") {
           await this.putFirewallSources(this.firewall.sources.map((s) => (s.id === node.id ? { ...s, enabled: on } : s)));
@@ -753,7 +831,9 @@ document.addEventListener("alpine:init", () => {
       [this.localSaved, this.stats, this.history] = await Promise.all([
         this.api("GET", "/local-storage"), this.api("GET", "/local-storage/stats"), this.api("GET", "/local-storage/purge-history"),
       ]);
+      if (this.dirty) return; // dọn file trong lúc đang sửa: giữ phần đã nhập
       this.local = clone(this.localSaved);
+      this.mark();
     },
     /* Mỗi nguồn một dòng, kể cả nguồn chưa có file; file có từ trước khi tách nằm ở dòng riêng. */
     get localRows() {
@@ -771,11 +851,11 @@ document.addEventListener("alpine:init", () => {
       if (value) this.local.source_retention[source] = Number(value);
       else delete this.local.source_retention[source];
     },
-    saveLocal() {
+    async saveLocal() {
       const days = (config, s) => config.source_retention[`${s.source}/${s.type}`] || config.source_retention[s.source] || config.retention_days;
       const fewer = this.local.retention_days < this.localSaved.retention_days
         || this.stats.sources.some((s) => days(this.local, s) < days(this.localSaved, s));
-      if (fewer && !confirm("Giảm số ngày lưu sẽ xoá các file cũ hơn ở lần dọn kế tiếp. Tiếp tục?")) return;
+      if (fewer && !(await this.ask({ text: "Giảm số ngày lưu sẽ xoá các file cũ hơn ở lần dọn kế tiếp.", action: "Lưu và xoá file cũ" }))) return;
       this.run("save", async () => {
         await this.api("PUT", "/local-storage", this.local);
         await this.saved("Đã lưu cấu hình Local Storage.");
@@ -851,7 +931,7 @@ document.addEventListener("alpine:init", () => {
       try {
         await this.api(method, path, body);
       } catch (e) {
-        if (e.status !== 409 || !confirm(`${e.message}\n\nVẫn lưu? Nếu cấu hình sai, Vector sẽ bỏ log gửi tới S3 mà không gửi lại.`)) throw e;
+        if (e.status !== 409 || !(await this.ask({ text: `${e.message}\n\nNếu cấu hình sai, Vector sẽ bỏ log gửi tới S3 mà không gửi lại.`, action: "Vẫn lưu" }))) throw e;
         await this.api(method, path + "?force=true", body);
       }
     },
@@ -871,8 +951,8 @@ document.addEventListener("alpine:init", () => {
         this.sayResult(r, r.message);
       });
     },
-    deleteDestination() {
-      if (!confirm(`Xoá đích ${this.destName(this.panel.id)}? Log đang chờ trong buffer vẫn được gửi nốt cho tới khi Vector khởi động lại.`)) return;
+    async deleteDestination() {
+      if (!(await this.ask({ text: `Xoá đích ${this.destName(this.panel.id)}? Log đang chờ trong buffer vẫn được gửi nốt cho tới khi Vector khởi động lại.`, action: "Xoá đích" }))) return;
       this.run("delete", async () => {
         const name = this.destName(this.panel.id);
         await this.api("DELETE", `/destinations/${this.panel.id}`);

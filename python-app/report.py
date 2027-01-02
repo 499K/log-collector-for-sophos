@@ -3,6 +3,7 @@ import asyncio
 import csv
 import io
 import time
+from bisect import bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -169,6 +170,7 @@ def _build(ctx, period, first, after, times, now, stats, with_changes) -> dict:
         # Kỳ kết thúc trước lúc app bắt đầu ghi thì không được kết luận là tốt hay xấu.
         "counted": counted_from < end, "tracked": detailed_from < end,
         "logs": logs, "raw_bytes": sum(s["raw_bytes"] for s in sources),
+        "volume": _volume(rows, period, first, after, ctx.tz, counted_from, now),
         "sources": sources, "blocked": total["blocked"][0], "udp_lost": total["udp_dropped"][1],
         "local": _local(state, total, rows, stats, history, now, logs, detailed_from),
         "s3": s3, "others": others,
@@ -183,6 +185,20 @@ def _build(ctx, period, first, after, times, now, stats, with_changes) -> dict:
         changes = [a for a in entries if a["action"] != WRONG_PASSWORD]
         out["changes"], out["change_count"], out["wrong_passwords"] = changes[::-1][:MAX_ROWS], len(changes), len(wrong)
     return out
+
+
+def _volume(rows, period, first, after, tz, counted_from, now) -> list[tuple[int, int | None]]:
+    """Số log mỗi giờ của báo cáo ngày, mỗi ngày của báo cáo tuần và tháng. None là chưa ghi hoặc chưa tới."""
+    if period == "day":
+        starts = list(range(stamp(first, tz), stamp(after, tz), HOUR))
+    else:
+        starts = [stamp(first + timedelta(i), tz) for i in range((after - first).days)]
+    logs = [0] * len(starts)
+    for name, hour, n, _, _ in rows:
+        if name.startswith("src:"):
+            logs[bisect_right(starts, hour) - 1] += n
+    ends = [*starts[1:], stamp(after, tz)]
+    return [(at, n if counted_from < end and at <= now else None) for at, end, n in zip(starts, ends, logs)]
 
 
 def _outputs(state, total, history, start, end) -> tuple[list, list]:

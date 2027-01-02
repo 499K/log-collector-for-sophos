@@ -638,7 +638,9 @@ curl -s -H 'Authorization: ApiKey <API key>' 'https://elastic.example.com:9200/_
 - Cảnh báo nằm phía trên sơ đồ, bấm **Xem** để mở đúng điểm liên quan.
 - Số log tính từ lần Vector khởi động gần nhất. Mỗi bảng có biểu đồ 24 giờ, 7 ngày và 30 ngày.
 
-Bấm vào **Vector** hoặc dòng **Máy chủ** dưới sơ đồ để xem buffer của từng đích, CPU, RAM, trạng thái container và cấu hình đang dùng.
+Menu nằm bên trái, trên điện thoại thì nằm dưới đáy màn hình. Đèn ở cuối menu, hoặc ở góc trên của điện thoại, cho biết hệ thống đang chạy tốt hay có bao nhiêu cảnh báo, bấm vào để về Dashboard.
+
+Dải số liệu dưới sơ đồ cho biết tốc độ nhận log, số đích chạy tốt, chỗ trống trên đĩa, CPU và RAM. Bấm vào **Vector** hoặc **CPU máy chủ** để xem buffer của từng đích, CPU, RAM, trạng thái container và cấu hình đang dùng.
 
 <img src="images/vector-panel.webp" alt="Bảng Vector." width="600">
 
@@ -658,13 +660,15 @@ Giao diện hiện tối đa 5 dòng mỗi giây, tự tắt sau 5 phút và kh�
 
 ### Báo cáo
 
-Bấm **Báo cáo** trên thanh trên cùng, chọn **Ngày**, **Tuần** hoặc **Tháng**, và chuyển kỳ bằng **Kỳ trước**, **Kỳ sau**.
+Bấm **Báo cáo** trên menu, chọn **Ngày**, **Tuần** hoặc **Tháng**, và chuyển kỳ bằng hai mũi tên cạnh ngày.
 
 <img src="images/report.webp" alt="Báo cáo ngày.">
 
 *Báo cáo ngày.*
 
-- Đọc phần **Kết luận** trước. Mục ghi "Cần xem" là việc phải xử lý.
+- Đọc khung kết luận ở đầu trang trước. Mục ghi "Cần xem" là việc phải xử lý.
+- **Log bị bỏ ở các đích** cộng số của mọi đích, nên một log bị bỏ ở hai đích được tính hai lần.
+- Biểu đồ cho biết số log mỗi giờ, hoặc mỗi ngày với báo cáo tuần và tháng. Chỉ vào một cột để xem số cụ thể.
 - **Tải CSV** mở được bằng Excel.
 - **In** mở hộp thoại in của trình duyệt. Chọn lưu thành PDF để có file PDF.
 - Ngày được chia theo `REPORT_TIMEZONE` trong `.env`, mặc định là giờ Việt Nam. Tên file log thì theo UTC.
@@ -672,7 +676,7 @@ Bấm **Báo cáo** trên thanh trên cùng, chọn **Ngày**, **Tuần** hoặc
 
 ### Cảnh báo qua webhook
 
-Bấm **Webhook** trên thanh trên cùng, nhập **URL**, thêm header xác thực nếu máy nhận cần, đánh dấu **Gửi cảnh báo**, bấm **Test webhook** rồi **Lưu**.
+Bấm **Cài đặt** trên menu, chọn **Webhook**, nhập **URL**, thêm header xác thực nếu máy nhận cần, đánh dấu **Gửi cảnh báo**, bấm **Test webhook** rồi **Lưu**.
 
 <img src="images/webhook.webp" alt="Trang Webhook, sau khi gửi thử thành công.">
 
@@ -736,7 +740,7 @@ docker compose --profile containers rm -sf docker-proxy
 
 ### Quản lý user
 
-Chỉ Admin thấy trang **Quản lý user**. Bấm **Thêm user**, nhập tên, mật khẩu và chọn quyền.
+Chỉ Admin thấy mục **Cài đặt**. Mở **Cài đặt**, **Quản lý user**, bấm **Thêm user**, nhập tên, mật khẩu và chọn quyền.
 
 <img src="images/users.webp" alt="Trang Quản lý user, đang thêm một Viewer.">
 
@@ -751,13 +755,13 @@ Chỉ Admin thấy trang **Quản lý user**. Bấm **Thêm user**, nhập tên,
 
 ### Đổi mật khẩu và quên mật khẩu
 
-**Đổi mật khẩu của mình:** bấm tên của bạn trên thanh trên cùng, điền phần đầu trang rồi bấm **Đổi mật khẩu**.
+**Đổi mật khẩu của mình:** bấm hình tròn có chữ cái đầu của tên bạn trên menu, điền phần đầu trang rồi bấm **Đổi mật khẩu**. Nút **Đăng xuất** cũng ở trang này.
 
 <img src="images/account.webp" alt="Trang tài khoản của Admin.">
 
 *Trang tài khoản của Admin.*
 
-**Người khác quên mật khẩu:** Admin vào **Quản lý user**, bấm **Đặt lại mật khẩu**.
+**Người khác quên mật khẩu:** Admin vào **Cài đặt**, **Quản lý user**, bấm **Đặt lại mật khẩu**.
 
 **Admin quên mật khẩu:** ở màn hình đăng nhập, bấm **Quên mật khẩu**. Nhập tên đăng nhập, mật khẩu mới và `ADMIN_TOKEN` trong file `.env` trên máy chủ. Nếu nhập một tên chưa có, ứng dụng tạo Admin mới với tên đó.
 
@@ -811,7 +815,7 @@ File của giờ hiện tại có thể chưa có log mới nhất. Đây là b�
 
 #### Tạo backup
 
-Bấm tên của bạn, ở phần **Backup** đặt mật khẩu cho file, chọn **Kèm lịch sử metrics** nếu cần, rồi bấm **Tải backup**.
+Mở **Cài đặt**, **Backup và Restore**, đặt mật khẩu cho file, chọn **Kèm lịch sử metrics** nếu cần, rồi bấm **Tải backup**.
 
 <img src="images/backup.webp" alt="Phần Backup và Restore, sau khi bấm Xem trước.">
 
