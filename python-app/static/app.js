@@ -152,8 +152,9 @@ document.addEventListener("alpine:init", () => {
       const hash = location.hash, [id = "", ...rest] = hash.replace(/^#\/?/, "").split("/");
       if (!this.pages.some((p) => p.id === id)) return location.replace("#/");
       const fresh = id !== this.page;
-      if ((fresh || this.panel) && !(await this.discard())) return history.replaceState(null, "", `#/${this.page}`);
+      if ((fresh || this.panel) && !(await this.discard())) return history[history.state ? "pushState" : "replaceState"](1, "", `#/${this.page}`); // trang đã xem (bấm Back) thì giữ lại trong lịch sử
       if (location.hash !== hash) return; // đã sang trang khác trong lúc hỏi
+      history.replaceState(1, ""); // đánh dấu đã xem
       this.close();
       this.notice = null;
       this.page = id;
@@ -384,7 +385,7 @@ document.addEventListener("alpine:init", () => {
       if (this.panel.kind === "central") this.form = clone(this.centrals.find((s) => s.id === id));
       if (this.panel.kind === "dest") this.editDestination(this.destinations.find((d) => d.id === this.panel.id));
       if (kind === "local") this.quietly(() => this.loadLocal());
-      if (kind === "vector") this.quietly(async () => { this.config = await this.api("GET", "/config"); });
+      if (kind === "vector" && this.isAdmin) this.quietly(async () => { this.config = await this.api("GET", "/config"); });
       const d = this.form?.type && this.form;
       const name = { firewall: `src:${id}`, central: `src:${id}`, vector: "src:*", local: "local_*", pending: "blocked" }[this.panel.kind]
         || (d.role === "primary" ? "s3_*" : `dest_${d.id}${d.type === "aws_s3" ? "_*" : ""}`);
