@@ -209,7 +209,7 @@
         </template>
       </ul>
       <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
-        <template x-for="[label, value, bad] in reportFigures" :key="label"><div><dt class="hint" x-text="label"></dt><dd class="text-2xl font-semibold tabular-nums" :class="bad && 'text-bad'" x-text="value"></dd></div></template>
+        <template x-for="[label, value, bad, note] in reportFigures" :key="label"><div><dt class="hint" x-text="label"></dt><dd class="text-2xl font-semibold tabular-nums" :class="bad && 'text-bad'" x-text="value"></dd><dd class="hint" x-show="note" x-text="note"></dd></div></template>
       </dl>
     </section>
 
@@ -275,7 +275,7 @@
                 <td><strong x-text="d.name"></strong><span class="hint block" x-text="d.backfill ? 'Đẩy bù từ Local' : `log ${d.stream}`"></span></td>
                 <td data-label="Đã gửi lên" x-text="bytes(d.bytes)"></td><td data-label="Request" x-text="count(d.requests)"></td><td data-label="Request lỗi" :class="d.failed && 'text-bad'" x-text="count(d.failed)"></td>
                 <td data-label="Trung bình mỗi object" x-text="d.object_bytes && !d.backfill ? bytes(d.object_bytes) : '–'"></td>
-                <td data-label="Log đã gửi" x-text="d.backfill ? '–' : count(d.logs)"></td><td data-label="Log bị bỏ" :class="d.lost && 'text-bad'" x-text="d.backfill ? '–' : count(d.lost)"></td>
+                <td data-label="Log đã gửi" x-text="d.backfill ? '–' : count(d.logs)"></td><td data-label="Log bị bỏ" :class="d.lost && !d.recovered && 'text-bad'" x-text="d.backfill ? '–' : count(d.lost)"></td>
                 <td data-label="Giờ thiếu log" :class="d.hours_missing + d.hours_gone && 'text-bad'" x-text="gapText(d)"></td>
               </tr>
             </template>
@@ -516,7 +516,10 @@
     <div class="px-5 sm:px-7 pb-7 space-y-6">
       <div class="sticky top-0 z-20 bg-surface pt-5 sm:pt-7 pb-3 mb-3! space-y-3">
       <div class="flex items-start gap-4">
-        <h2 id="t-drawer" class="mr-auto break-words min-w-0" x-text="title"></h2>
+        <div class="mr-auto min-w-0">
+          <h2 id="t-drawer" class="break-words" x-text="title"></h2>
+          <p class="hint mt-1" x-show="['firewall', 'central'].includes(panel?.kind) && !panel.isNew && sourceName(panel.id) !== panel.id" x-text="`ID: ${panel?.id}`"></p>
+        </div>
         <button class="btn text-sm" @click="dismiss">Đóng</button>
       </div>
       <p x-show="notice" class="rounded px-3 py-2 border" role="status" :class="notice?.bad ? 'bg-bad-bg text-bad border-bad' : 'bg-bg border-accent'" x-text="notice?.text"></p>

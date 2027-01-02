@@ -667,7 +667,7 @@ Bấm **Báo cáo** trên menu, chọn **Ngày**, **Tuần** hoặc **Tháng**, 
 *Báo cáo ngày.*
 
 - Đọc khung kết luận ở đầu trang trước. Mục ghi "Cần xem" là việc phải xử lý.
-- **Log bị bỏ ở các đích** cộng số của mọi đích, nên một log bị bỏ ở hai đích được tính hai lần.
+- **Log bị bỏ ở các đích** cộng số của mọi đích, nên một log bị bỏ ở hai đích được tính hai lần. Log S3 đã đẩy bù đủ thì số không có màu đỏ và có chữ "đã đẩy bù" bên dưới.
 - Biểu đồ cho biết số log mỗi giờ, hoặc mỗi ngày với báo cáo tuần và tháng. Chỉ vào một cột để xem số cụ thể.
 - **Tải CSV** mở được bằng Excel.
 - **In** mở hộp thoại in của trình duyệt. Chọn lưu thành PDF để có file PDF.

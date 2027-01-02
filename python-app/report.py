@@ -149,7 +149,7 @@ def _build(ctx, period, first, after, times, now, stats, with_changes) -> dict:
         return {
             "id": source_id, "name": name or source_id, "kind": kind, "logs": logs, "raw_bytes": raw, "file_bytes": total[f"file:{source_id}"][0],
             "logs_per_day": logs / days, "peak_hour": peak[1] if peak[0] else None, "peak_logs": peak[0],
-            "change_percent": change, "issues": issues, "notes": notes, "silent": bool(silent),
+            "change_percent": change, "issues": issues, "notes": notes, "silent": len(silent),
         }
 
     sources = [source(s.id, "firewall", s.name, s) for s in state.firewall.sources]
@@ -159,7 +159,7 @@ def _build(ctx, period, first, after, times, now, stats, with_changes) -> dict:
         source(name[4:], "unknown" if name == "src:unknown" else "deleted", "Không rõ nguồn" if name == "src:unknown" else "")
         for name in sorted(total) if name.startswith("src:") and name[4:] not in known and total[name][0]
     ]
-    s3, others = _outputs(state, total, history, start, end)
+    s3, others = _outputs(state, total, rows, history, start, end)
     logs = sum(s["logs"] for s in sources)
     out = {
         "period": period, "start": first.isoformat(), "end": (after - timedelta(days=1)).isoformat(), "timezone": ctx.tz.key,
@@ -201,7 +201,7 @@ def _volume(rows, period, first, after, tz, counted_from, now) -> list[tuple[int
     return [(at, n if counted_from < end and at <= now else None) for at, end, n in zip(starts, ends, logs)]
 
 
-def _outputs(state, total, history, start, end) -> tuple[list, list]:
+def _outputs(state, total, rows, history, start, end) -> tuple[list, list]:
     titles = {d.id: d.title for d in state.destinations}
     gaps = defaultdict(lambda: {"missing": set(), "backfilled": set(), "gone": set()})
     for g in history.gaps():
@@ -217,11 +217,15 @@ def _outputs(state, total, history, start, end) -> tuple[list, list]:
     def row(name: str, dest_id: str, stream: str, kind: str, backfill: bool = False) -> dict:
         size, (requests, _, failed) = total[f"bytes:{name}"][0], total[f"req:{name}"]
         found, done = gaps[dest_id, stream] if not backfill else gaps["", ""], requests - failed
+        # Log bị bỏ trong giờ không có trong sổ đẩy bù, như lúc Local đang tắt, thì không coi là đã đẩy bù.
+        covered = found["missing"] | found["backfilled"] | found["gone"]
+        uncovered = sum(lost for n, hour, _, lost, _ in rows if n == name and hour not in covered)
         return {
             "id": dest_id, "name": titles.get(dest_id, dest_id), "stream": stream, "type": kind, "backfill": backfill,
             "logs": total[name][0], "lost": total[name][1], "errors": total[name][2], "bytes": size,
             "requests": requests, "failed": failed, "object_bytes": size / done if done > 0 else None,
-            **{f"hours_{k}": len(v) for k, v in found.items()},
+            **{f"hours_{k}": len(v) for k, v in found.items()}, "lost_uncovered": uncovered,
+            "recovered": bool(total[name][1] and not (uncovered or found["missing"] or found["gone"])),
         }
 
     known, s3, others = _destinations(state), [], []
@@ -317,8 +321,9 @@ def human(seconds: float) -> str:
 def _summary(r: dict, state) -> list[dict]:
     out = []
 
-    def add(level: str, text: str) -> None:
-        out.append({"level": level, "text": text})
+    def add(level: str, text: str, n: int = 1) -> None:
+        """n: số việc của dòng này, để trang báo cáo cộng lại."""
+        out.append({"level": level, "text": text, "n": n})
 
     if not r["counted"]:
         add("warn", "App chưa ghi số liệu trong kỳ này, nên chưa có kết luận.")
@@ -327,17 +332,24 @@ def _summary(r: dict, state) -> list[dict]:
         add("bad", "Không nhận được log nào trong kỳ.")
     lost = sum(s["lost"] for s in r["s3"])
     missing, gone, done = (sum(s[f"hours_{k}"] for s in r["s3"]) for k in ("missing", "gone", "backfilled"))
+    uncovered = sum(s["lost_uncovered"] for s in r["s3"])
     if not any(d.type == "aws_s3" and not d.missing for d in state.destinations) and not r["s3"]:
         add("warn", "Chưa có đích S3.")
     elif missing or gone:
         parts = [f"còn {missing} giờ chưa đẩy bù"] * bool(missing) + [f"{gone} giờ không đẩy bù được"] * bool(gone)
         add("bad", f"S3 thiếu log: đã bỏ {number(lost)} log, {', '.join(parts)}.")
+    elif uncovered and done:
+        add("bad", f"S3 thiếu log: đã đẩy bù {done} giờ, còn {number(uncovered)} log chưa xác nhận được là đã đẩy bù.")
+    elif uncovered:
+        add("bad", f"S3 thiếu {number(uncovered)} log và không có bản Local để đẩy bù.")
     elif done:
         add("ok", f"S3 từng thiếu log trong {done} giờ, đã đẩy bù từ Local.")
-    elif lost:
-        add("bad", f"S3 thiếu {number(lost)} log và không có bản Local để đẩy bù.")
     else:
         add("ok", "S3 không bỏ log nào.")
+    others = [s for s in r["others"] if s["lost"]]
+    if others:
+        names = ", ".join(dict.fromkeys(s["name"] for s in others))
+        add("bad", f"Đích khác bỏ {number(sum(s['lost'] for s in others))} log: {names}.")
     if r["local"]["lost"]:
         add("bad", f"Local Storage bỏ {number(r['local']['lost'])} log.")
     if r["local"]["early_files"]:
@@ -347,9 +359,19 @@ def _summary(r: dict, state) -> list[dict]:
     if not r["tracked"]:
         add("warn", "App chưa ghi sự cố trong kỳ này.")
         return out
-    silent = [s["name"] for s in r["sources"] if s["silent"]]
-    add("bad" if silent else "ok", f"Firewall từng im lặng: {', '.join(silent)}." if silent else "Không có Firewall nào im lặng quá ngưỡng.")
-    add("bad" if r["red"] else "ok", f"{r['red']} sự cố nghiêm trọng." if r["red"] else "Không có sự cố nghiêm trọng.")
+    # Firewall im lặng cũng là sự cố nghiêm trọng, nên trừ ra để không đếm hai lần.
+    silent = [s for s in r["sources"] if s["silent"]]
+    times = sum(s["silent"] for s in silent)
+    red = r["red"] - times
+    if silent:
+        add("bad", f"Firewall từng im lặng{f' {times} lần' if times > 1 else ''}: {', '.join(s['name'] for s in silent)}.", times)
+    else:
+        add("ok", "Không có Firewall nào im lặng quá ngưỡng.")
+    other = " khác" if silent else ""
+    if red:
+        add("bad", f"{red} sự cố nghiêm trọng{other}.", red)
+    else:
+        add("ok", f"Không có sự cố nghiêm trọng{other}.")
     return out
 
 

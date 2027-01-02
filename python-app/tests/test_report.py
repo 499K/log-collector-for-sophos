@@ -131,10 +131,43 @@ def test_s3_shortage_is_explained(admin, clock, monkeypatch):
     assert (row["lost"], row["requests"], row["failed"], row["object_bytes"]) == (10, 9, 6, 1000)
     assert (row["hours_missing"], row["hours_backfilled"], row["hours_gone"]) == (1, 1, 1)
     text = " ".join(s["text"] for s in r["summary"])
-    assert "đã bỏ 10 log, còn 1 giờ chưa đẩy bù, 1 giờ không đẩy bù được" in text
+    assert "đã bỏ 10 log, còn 1 giờ chưa đẩy bù, 1 giờ không đẩy bù được" in text and not row["recovered"]
     admin.delete("/api/destinations/kho")
     results = admin.ctx.history.gap_results(0, 1e10)
     assert [x[3] for x in results if x[2] == hours[2]] == ["dest_deleted"]
+
+
+def test_backfilled_loss_is_good_only_when_complete(admin, clock):
+    ctx, day = admin.ctx, "2026-12-24"
+    ctx.history.set("report_since", 1)
+    put(ctx, "up:app", f"{day}T00:00", 60)
+    put(ctx, "src:hn", f"{day}T05:00", 100)
+    admin.post("/api/destinations", json={"id": "kho", "type": "aws_s3", "enabled": False, "settings": {
+        "bucket": "my-logs", "access_key_id": "x", "secret_access_key": "y"}})
+    admin.post("/api/destinations", json={"id": "siem", "type": "splunk_hec", "enabled": False, "settings": {"endpoint": "https://siem.test:8088", "token": "x"}})
+    sinks = {(d.id): name for name, (d, s) in report._destinations(ctx.store.state).items() if s in ("", "firewall")}
+    clock("2026-12-25T09:00")
+
+    def check():
+        r = get(admin, day=day)
+        row = next(s for s in r["s3"] if s["stream"] == "firewall")
+        return row["recovered"], [s["text"] for s in r["summary"] if s["level"] == "bad"]
+
+    for h in (3, 4):
+        put(ctx, sinks["kho"], f"{day}T0{h}:00", 90, 5)
+        ctx.history.add_gap("kho", "firewall", 5, now=at(f"{day}T0{h}:30"))
+    hours = [int(at(f"{day}T0{h}:00")) for h in (3, 4)]
+    ctx.history.clear_gap("kho", "firewall", hours[0], "backfilled")
+    recovered, bad = check()
+    assert not recovered and "còn 1 giờ chưa đẩy bù" in bad[0], "mới đẩy bù một phần"
+    ctx.history.clear_gap("kho", "firewall", hours[1], "backfilled")
+    assert check() == (True, [])
+    put(ctx, sinks["siem"], f"{day}T03:00", 90, 7)
+    recovered, bad = check()
+    assert recovered and len(bad) == 1 and "Đích khác bỏ 7 log" in bad[0]
+    put(ctx, sinks["kho"], f"{day}T08:00", 90, 6)  # Local đang tắt nên không có trong sổ đẩy bù
+    recovered, bad = check()
+    assert not recovered and "còn 6 log chưa xác nhận được là đã đẩy bù" in bad[0]
 
 
 def test_changes_are_only_for_admins(admin, clock):
@@ -185,7 +218,11 @@ def test_one_silence_is_one_incident_even_across_restarts(admin, clock):
     r = get(admin, day="2026-12-24")
     assert [(i["started"], i["ended"]) for i in r["incidents"]] == [(t, t + 45 * 60)]
     assert r["sources"][0]["issues"] == ["Im lặng 1 lần, tổng 45 phút"] and r["red"] == 1
-    assert any("im lặng: =Hà Nội" in s["text"] for s in r["summary"])
+    put(ctx, "src:hn", "2026-12-24T09:00", 100)
+    issues = lambda: [(s["n"], s["text"]) for s in get(admin, day="2026-12-24")["summary"] if s["level"] == "bad"]
+    assert issues() == [(1, "Firewall từng im lặng: =Hà Nội.")]
+    ctx.history.run("INSERT INTO incidents VALUES (?, ?, ?, ?, ?, ?)", ("vector_down", "vector", t, t + 600, "critical", "Vector dừng"))
+    assert issues() == [(1, "Firewall từng im lặng: =Hà Nội."), (1, "1 sự cố nghiêm trọng khác.")]
 
 
 def test_incident_is_kept_until_the_disk_has_room(admin):

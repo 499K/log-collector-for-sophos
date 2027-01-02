@@ -415,10 +415,12 @@ document.addEventListener("alpine:init", () => {
       const names = {
         "add-source": "Thêm nguồn", "add-dest": "Thêm đích", vector: "Vector", local: "Local Storage",
         pending: "Firewall chờ cho phép",
-        firewall: p.isNew ? "Thêm Sophos Firewall" : `Sophos Firewall: ${p.id}`,
-        central: p.isNew ? "Thêm Sophos Central" : `Sophos Central: ${p.id}`,
+        firewall: p.isNew ? "Thêm Sophos Firewall" : `Sophos Firewall: ${this.sourceName(p.id)}`,
+        central: p.isNew ? "Thêm Sophos Central" : `Sophos Central: ${this.sourceName(p.id)}`,
       };
-      return names[p.kind] || (p.isNew ? `Thêm ${TYPES[this.form.type].label}` : `${TYPES[this.form.type].label}: ${this.destName(p.id)}`);
+      if (names[p.kind]) return names[p.kind];
+      const label = TYPES[this.form.type].label, name = this.destName(p.id);
+      return p.isNew ? `Thêm ${label}` : name === label ? name : `${label}: ${name}`;
     },
     choose(kind) { this.notice = this.chart = null; this.panel = { kind }; this.show(); },
     async saved(text) { await this.loadAll(); this.close(); this.say(text); },
@@ -439,14 +441,14 @@ document.addEventListener("alpine:init", () => {
       return r.period === "day" ? this.day(r.start) : r.period === "month" ? `${r.start.slice(5, 7)}/${r.start.slice(0, 4)}` : `${this.day(r.start).slice(0, 5)} đến ${this.day(r.end).slice(0, 5)}`;
     },
     get verdict() {
-      const n = (level) => this.report.summary.filter((s) => s.level === level).length;
+      const n = (level) => this.sum(this.report.summary.filter((s) => s.level === level), "n");
       return n("bad") ? { level: "bad", text: `${n("bad")} việc cần xem` } : n("warn") ? { level: "warn", text: `${n("warn")} điểm cần lưu ý` } : { level: "ok", text: "Không phát hiện vấn đề" };
     },
     /* Một log bị bỏ ở hai đích thì tính hai lần, nên nhãn ghi rõ là ở các đích. */
     get reportFigures() {
-      const r = this.report, lost = r.local.lost + this.sum(r.s3, "lost") + this.sum(r.others, "lost");
+      const r = this.report, lost = r.local.lost + this.sum(r.s3, "lost") + this.sum(r.others, "lost"), recovered = this.sum(r.s3.filter((d) => d.recovered), "lost");
       return [["Log đã nhận", this.count(r.logs)], ["Dung lượng gốc", r.raw_bytes ? this.bytes(r.raw_bytes) : "–"],
-        ["Log bị bỏ ở các đích", this.count(lost), lost > 0], ["Thời gian App chạy", this.percentText(r.uptime.app)]];
+        ["Log bị bỏ ở các đích", this.count(lost), lost > recovered, recovered && (lost > recovered ? `${this.count(recovered)} log đã đẩy bù` : "đã đẩy bù")], ["Thời gian App chạy", this.percentText(r.uptime.app)]];
     },
     barLabel(t) { return this.report.period === "day" ? this.stamp(t).slice(0, 5) : new Date(t * 1000).toLocaleDateString("vi-VN", { timeZone: this.report.timezone, day: "2-digit", month: "2-digit" }).replace("-", "/"); },
     get volumeTop() { return Math.max(1, ...this.report.volume.map((p) => p[1])); },
